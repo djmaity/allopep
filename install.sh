@@ -9,6 +9,8 @@ readonly PEPGLAD_REPOSITORY="https://github.com/THUNLP-MT/PepGLAD.git"
 readonly PEPGLAD_REVISION="bad015ca50c312a89482adb5220c3d907f13df5c"
 readonly CHECKPOINT_URL="https://github.com/THUNLP-MT/PepGLAD/releases/download/v1.0/checkpoints.zip"
 readonly CHECKPOINT_SHA256="a610e079492a1b1ceab213aea3a0ab875846415e16470897bb54850557f462a0"
+# The gaps environment has no environment file; this is its only Python pin.
+readonly GAPS_PYTHON_VERSION="3.10"
 
 checkpoint_archive=""
 
@@ -154,16 +156,26 @@ environment_exists() {
 }
 
 install_environments() {
+    # Every channel the gaps specs need, in priority order, so that one solve
+    # resolves the PyTorch and NumPy pins together. Splitting this across two
+    # solves let the second one re-plan the Torch stack and drop the pins.
+    local gaps_channels=(
+        --strict-channel-priority --override-channels
+        -c pytorch -c nvidia -c conda-forge
+    )
+    local gaps_specs=(
+        "python=${GAPS_PYTHON_VERSION}" pytorch=1.13.1 torchvision=0.14.1
+        torchaudio=0.13.1 pytorch-cuda=11.7 pandas scikit-learn tqdm h5py
+        gemmi numpy=1.26.4 mkl=2024.0.0
+    )
+
     if environment_exists gaps; then
         printf 'Updating gaps environment...\n'
+        conda install -y -n gaps "${gaps_channels[@]}" "${gaps_specs[@]}"
     else
         printf 'Creating gaps environment...\n'
-        conda create -y -n gaps python=3.10
+        conda create -y -n gaps "${gaps_channels[@]}" "${gaps_specs[@]}"
     fi
-    conda install -y -n gaps python=3.10 pytorch=1.13.1 torchvision=0.14.1 \
-        torchaudio=0.13.1 pytorch-cuda=11.7 -c pytorch -c nvidia
-    conda install -y -n gaps pandas scikit-learn tqdm h5py gemmi \
-        numpy=1.26.4 mkl=2024.0.0 -c conda-forge
 
     if environment_exists PepGLAD; then
         printf 'Updating PepGLAD environment...\n'

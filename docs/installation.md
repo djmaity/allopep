@@ -100,6 +100,15 @@ installation. The installer accepts an already-applied patch and refuses an
 unexpected dependency revision or a patch that cannot be applied cleanly.
 Inspect local dependency changes before replacing a checkout.
 
+The installer also refuses an existing `allopep`, `gaps`, or `PepGLAD`
+environment whose Python version does not match the one AlloPep declares, since
+that is usually an unrelated environment that happens to share the name.
+Updating such an environment cannot succeed: `conda env update` keeps the
+packages already installed, so a request for a different Python version is
+unsatisfiable and the solver spends a long time establishing that. Rename the
+environment with `conda rename -n <name> <name>-old` or remove it with
+`conda env remove -n <name>`, then rerun the installer.
+
 After environment changes, rebuild the conformation-data cache if needed:
 
 ```bash

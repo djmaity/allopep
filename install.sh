@@ -177,6 +177,8 @@ install_environments() {
         conda create -y -n gaps "${gaps_channels[@]}" "${gaps_specs[@]}"
     fi
 
+    # PepGLAD/env.yaml is upstream: it lists "defaults" and pins
+    # anaconda::libboost, so it keeps conda's flexible channel priority.
     if environment_exists PepGLAD; then
         printf 'Updating PepGLAD environment...\n'
         conda env update -n PepGLAD -f "${SCRIPT_DIR}/PepGLAD/env.yaml"
@@ -187,12 +189,16 @@ install_environments() {
     conda run --no-capture-output -n PepGLAD \
         python -m pip install 'ray[default]==2.51.2'
 
+    # environment.yml declares nodefaults, so strict priority here orders
+    # conda-forge, bioconda, and chem_data without mixing in other channels.
     if environment_exists allopep; then
         printf 'Updating allopep environment...\n'
-        conda env update -n allopep -f "${SCRIPT_DIR}/environment.yml"
+        CONDA_CHANNEL_PRIORITY=strict conda env update -n allopep \
+            -f "${SCRIPT_DIR}/environment.yml"
     else
         printf 'Creating allopep environment...\n'
-        conda env create -y -n allopep -f "${SCRIPT_DIR}/environment.yml"
+        CONDA_CHANNEL_PRIORITY=strict conda env create -y -n allopep \
+            -f "${SCRIPT_DIR}/environment.yml"
     fi
     conda run --no-capture-output -n allopep mmtbx.rebuild_rotarama_cache
 }

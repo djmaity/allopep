@@ -2,6 +2,8 @@ channels:
   - conda-forge
   - bioconda
   - chem_data
+  # Keep the solve to the channels above, whatever ~/.condarc adds.
+  - nodefaults
 dependencies:
   - python=3.12
   - setuptools>=71.0.2,<80.9

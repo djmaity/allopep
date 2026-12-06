@@ -13,6 +13,46 @@ when choosing candidates or reporting results.
 | AlloPep `valid` status | The candidate passed the implemented physical checks. | Native pose accuracy, binding, function, comprehensive stereochemical assessment, and dynamics. |
 | Favorable rigid-pose Vina total | The fixed-pose scorer ranks the candidate favorably among the scored cohort. | Calibrated affinity prediction and held-out performance on generated peptides. |
 | Native-pocket recovery | A selected receptor set overlaps a specified native contact set under an explicit metric. | Allosteric activity, peptide design success, and generalization beyond the evaluation cohort. |
+| Completed MD run | A trajectory of that complex was produced under the recorded protocol. | Convergence, and the run diagnostics below before any matrix from it is used. |
+| Cross-correlation matrix (DCCM) | C-alpha displacements were correlated as stated over the analysed frames of **one** trajectory. | Replicate agreement, an apo reference, and calibration against function. |
+| Difference from the cohort mean | One candidate's receptor correlations differ from the average of the simulated candidates. | Any claim about the unbound receptor, since no apo state was simulated. |
+
+## Dynamics evidence
+
+The [dynamics stage](dynamics.md) simulates each candidate **once**. A single
+unreplicated trajectory is a sample, not an estimate: correlation matrices
+from independent seeds of the same system differ, and nothing in this
+pipeline measures how much. Report the protocol, the production length, the
+analysed frame count, and the seed with any matrix, and do not describe a
+difference between two candidates as significant without replicates.
+
+No apo receptor is simulated. The receptor-only matrix is the receptor block
+of the holo trajectory, so:
+
+1. It is **not** an apo reference. Differencing two candidates, or one
+   candidate against the cohort mean, compares bound states with each other.
+2. A change in receptor correlation cannot be attributed to peptide binding
+   on this evidence. That attribution needs the free receptor simulated under
+   the same protocol.
+3. The cohort mean depends on which candidates were simulated, so it shifts
+   when the cohort changes. State the cohort whenever a difference map is
+   reported.
+
+Check the run diagnostics before reading any matrix. A peptide that leaves
+its site, a receptor that unfolds, or a thermostat that did not hold all
+produce complete trajectories and plausible heatmaps.
+`structure_md_summary.csv` reports contact counts, RMSD, mean temperature,
+and a `peptide_dissociated` flag for exactly this reason. A matrix from a
+dissociated run does not describe a complex.
+
+Equilibration frames are never written, but the production length itself is
+not evidence of equilibration. Correlated motion measured over 100 ns
+reflects the conformations visited in 100 ns from one relaxed starting
+structure, not the system's equilibrium distribution.
+
+The stage deliberately produces no ranking. Nothing here is calibrated to
+say that a larger correlation change means a better peptide, so the Vina
+ranking remains the pipeline's only ordering and no DCCM quantity enters it.
 
 ## Physical validity and repair
 

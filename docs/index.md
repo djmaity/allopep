@@ -15,12 +15,14 @@ rank the accepted structures.
 | 4. Validate | Each usable complex must pass all 16 physical-validity criteria. | Accepted structures and rejection details. |
 | 5. Continue | Sites receive more samples until the overall target or shared cap is reached, or separately per site with `--peptides-per-site`. | A resumable sampling summary. |
 | 6. Rank | Vina scores the selected valid structures. | A CSV ordered by increasing `score_total`. |
+| 7. Simulate (opt-in) | With `--md`, the ranked complexes are simulated in explicit solvent and their C-alpha cross-correlation matrices are computed. | Trajectories, run diagnostics, and DCCM arrays and heatmaps. |
 
 > **What a result establishes**
 >
 > A passing structure satisfies the implemented physical checks. A favorable
-> Vina score is a ranking signal. Experimental binding, allosteric activity,
-> and dynamic stability require separate evidence. See
+> Vina score is a ranking signal. A cross-correlation matrix describes one
+> trajectory of one candidate. Experimental binding, allosteric activity, and
+> converged dynamics require separate evidence. See
 > [Scientific interpretation](scientific-scope.md).
 
 ## Start a run
@@ -56,6 +58,7 @@ or under `DIR/structure_output/` with `-o DIR`.
 | Continue an interrupted or incomplete run | [Sampling and resume](sampling-and-resume.md) |
 | Interpret every rejection reason and threshold | [Structure validation](validation.md) |
 | Understand the ranking score and its provenance | [Vina ranking](scoring.md) |
+| Simulate the ranked candidates and compare their dynamics | [Molecular dynamics and cross-correlation](dynamics.md) |
 | Find reports, structures, and PyMOL sessions | [Outputs and visualization](outputs.md) |
 | Diagnose a failed run | [Troubleshooting](troubleshooting.md) |
 | Maintain the code or build this documentation | [Development](development.md) |

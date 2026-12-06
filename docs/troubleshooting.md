@@ -104,6 +104,63 @@ structures, so a scoring error does not schedule a replacement peptide. If a
 valid extra was never selected during sampling, it also need not appear in the
 manifest. See [Vina ranking](scoring.md).
 
+## No usable OpenMM platform, or a GPU that is not used
+
+The dynamics stage resolves its platform before simulating and reports what
+it tried. Check it directly:
+
+```bash
+conda run --no-capture-output -n allopep python -c \
+  "from allopep.dynamics import check_md_dependencies as c; print(c())"
+```
+
+A CUDA build can be installed and still fail to run. `CUDA_ERROR_UNSUPPORTED_PTX_VERSION`
+means the OpenMM build is newer than the installed NVIDIA driver, and
+`Failed to initialize NVML: Driver/library version mismatch` from
+`nvidia-smi` means the kernel module and the userspace driver differ, usually
+after a driver upgrade without a reboot. Compare them:
+
+```bash
+cat /proc/driver/nvidia/version
+nvidia-smi --query-gpu=name,driver_version --format=csv
+```
+
+Reboot to load the matching kernel module, or run with
+`--md-platform OpenCL`, which uses the same GPU through a different
+interface. `--md-platform CPU` works everywhere and is orders of magnitude
+slower, so the stage never selects it in place of a GPU you asked for: a
+named platform that fails is an error rather than a silent fallback.
+
+## A simulation stopped early, or will not continue
+
+`status` in `structure_md_summary.csv` distinguishes the cases. `incomplete`
+means a `--md-deadline-hours` budget expired; rerun with `--md-existing` to
+continue from the checkpoint. `error` records the OpenMM message in the same
+row, and `run.json` beside the trajectory holds the full state.
+
+A refusal that mentions a *different MD protocol* or a *different structure*
+means the saved trajectory cannot be continued under the settings now given,
+because the frames would not be comparable. Either restore the original
+settings, which `structure_md_manifest.csv` records in full, or use a fresh
+output prefix. Nothing is deleted automatically.
+
+If the stage refuses to start over disk space, lower `--md-ns` or raise
+`--md-frame-ps`: both reduce the frames stored per candidate.
+
+## A heatmap that cannot be trusted
+
+Read `structure_md_summary.csv` before any matrix. `peptide_dissociated` is
+true when no peptide heavy atom remains within 5 A of the receptor, and a
+dissociated run still yields a complete, plausible-looking matrix that does
+not describe a complex. Large `receptor_ca_rmsd_final_a` or a
+`mean_temperature_k` away from the requested temperature invalidates a run
+the same way.
+
+An absent `structure_dccm_receptor_mean.npy` with a *Receptor residues
+differ* message means the candidates do not share a residue axis, so no
+difference map was computed. The per-candidate matrices are still written.
+See [Scientific interpretation](scientific-scope.md).
+
 ## PyMOL launch or session failure
 
 Use the launcher and Python module from the same environment:

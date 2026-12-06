@@ -62,10 +62,32 @@ allopep PDB_FILE [OPTIONS]
 | `-v`, `--validate-existing` | Off | Validate saved available complexes without generation or Vina scoring. |
 | `-R`, `--rank-existing` | Off | Validate and rank saved available complexes without generation. |
 | `--resume` | Off | Reuse compatible saved rounds and continue incomplete sites. |
+| `--md-existing` | Off | Simulate the complexes a previous run selected and ranked, without generation or rescoring. |
 | `-h`, `--help` | — | Display help and exit. |
 
-`--validate-existing`, `--rank-existing`, and `--resume` are mutually exclusive.
-The target, multiplier, cap, and round timeout must be positive integers.
+`--validate-existing`, `--rank-existing`, `--resume`, and `--md-existing` are
+mutually exclusive. The target, multiplier, cap, and round timeout must be
+positive integers.
+
+### Molecular dynamics and cross-correlation
+
+These options are described in full on [Molecular dynamics and
+cross-correlation](dynamics.md). The stage is off unless `--md` or
+`--md-existing` is given, because it costs hours of GPU time per candidate.
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `--md` | Off | After ranking, simulate the selected complexes and write their cross-correlation matrices. |
+| `--md-top-n` | `10` | Candidates to simulate, best Vina rank first, or `all`. |
+| `--md-ns` | `100` | Production length per candidate, in nanoseconds. |
+| `--md-equilibration-ns` | `10` | Equilibration per candidate; no frames are written. |
+| `--md-frame-ps` | `20` | Trajectory frame interval in picoseconds. |
+| `--md-timestep-fs` | `4` | Integration timestep; the default relies on hydrogen mass repartitioning. |
+| `--md-platform` | `auto` | `auto`, `CUDA`, `OpenCL`, or `CPU`. A named platform that fails is an error, not a fallback. |
+| `--md-precision` | `mixed` | GPU precision: `mixed`, `single`, or `double`. |
+| `--md-seed` | `0` | Integrator and initial-velocity seed. |
+| `--md-deadline-hours` | No limit | Stop at a checkpoint after this many hours; runs stay resumable. |
+| `--dccm-discard-ns` | `0` | Extra production time excluded from the matrices. |
 
 ## Choose the attempt budget
 

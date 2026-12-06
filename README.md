@@ -32,6 +32,7 @@ See the [full documentation](docs/index.md) for detailed instructions.
 - [Installation](docs/installation.md)
 - [Usage and CLI](docs/usage.md) · [Sampling and resume](docs/sampling-and-resume.md)
 - [Pocket selection](docs/pocket-selection.md) · [Validation](docs/validation.md) · [Vina ranking](docs/scoring.md)
+- [Molecular dynamics and cross-correlation](docs/dynamics.md)
 - [Outputs and visualization](docs/outputs.md) · [Troubleshooting](docs/troubleshooting.md)
 - [Scientific interpretation](docs/scientific-scope.md) · [Development](docs/development.md)
 

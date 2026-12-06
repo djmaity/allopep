@@ -31,6 +31,7 @@ The pipeline is the `allopep` package, run as `allopep` or `python -m allopep`.
 | `allopep/ranking.py` | Valid-design submission, diagnostics, and Vina ranked CSVs. |
 | `allopep/recover_relaxation.py` | Inspection and optional recovery of interrupted relaxation. |
 | `allopep/scoring/` | Rigid-pose Meeko/Vina scorer, also usable on its own as `python -m allopep.scoring`. |
+| `allopep/dynamics/` | Opt-in OpenMM simulation and cross-correlation stage, also usable on its own as `python -m allopep.dynamics`. |
 | `install.sh`, `environment.yml` | Pinned dependency setup and the main environment declaration. |
 | `pyproject.toml` | Package metadata and the `allopep` command; dependencies stay in `environment.yml`. |
 | `patches/` | Changes applied to the pinned external checkouts. |
@@ -61,6 +62,17 @@ PepGLAD-specific cases use its environment and their explicit test filename:
 ```bash
 conda run --no-capture-output -n PepGLAD \
   python tests/pepglad_guidance_case.py
+```
+
+The discovered tests stub OpenMM out, so the simulation path itself is
+checked by a case that needs a GPU and a real complex. It runs a few
+picoseconds, interrupts itself, resumes, and verifies that the trajectory
+continued without a gap:
+
+```bash
+conda run --no-capture-output -n allopep python tests/md_smoke_case.py \
+  output/structure_output/structure_valid_complexes/site_1/structure_site_1_peptide_0.pdb \
+  -c C -r A -r B
 ```
 
 For installer syntax:

@@ -37,14 +37,39 @@ output/structure_output/
 │           ├── structure_pepglad_validation.csv
 │           └── structure_pepglad_validation.jsonl
 ├── structure_pepglad_aligned.pse
-└── structure_vina_score/
-    ├── structure_pepglad_validation_manifest.json
-    ├── structure_pepglad_validation.csv
-    ├── structure_pepglad_validation.jsonl
-    ├── structure_vina_manifest.csv
-    ├── structure_vina_results.csv
-    └── structure_vina_ranked.csv
+├── structure_vina_score/
+│   ├── structure_pepglad_validation_manifest.json
+│   ├── structure_pepglad_validation.csv
+│   ├── structure_pepglad_validation.jsonl
+│   ├── structure_vina_manifest.csv
+│   ├── structure_vina_results.csv
+│   └── structure_vina_ranked.csv
+├── structure_md/
+│   ├── structure_md_manifest.csv
+│   ├── structure_md_summary.csv
+│   └── site_1_peptide_0/
+│       ├── complex_start.pdb
+│       ├── trajectory.dcd
+│       ├── trajectory_atoms.pdb
+│       ├── state.chk
+│       ├── md.log
+│       └── run.json
+└── structure_dccm/
+    ├── structure_dccm_summary.csv
+    ├── structure_dccm_residues.csv
+    ├── structure_dccm_receptor_mean.npy
+    ├── structure_dccm_receptor_mean.png
+    ├── structure_site_1_peptide_0_dccm_complex.npy
+    ├── structure_site_1_peptide_0_dccm_complex.png
+    ├── structure_site_1_peptide_0_dccm_receptor.npy
+    ├── structure_site_1_peptide_0_dccm_receptor.png
+    ├── structure_site_1_peptide_0_dccm_receptor_delta.npy
+    └── structure_site_1_peptide_0_dccm_receptor_delta.png
 ```
+
+The last two directories exist only after a run with `--md` or
+`--md-existing`; see [Molecular dynamics and
+cross-correlation](dynamics.md).
 
 ## Which artifact answers which question?
 
@@ -59,6 +84,9 @@ output/structure_output/
 | Which structures were scored? | `structure_vina_manifest.csv`. |
 | Which score should determine rank? | `score_total` in `structure_vina_ranked.csv`. |
 | Why is a valid structure absent from ranking? | Selection limit, then `structure_vina_results.csv` and its per-design error fields. |
+| Which candidates were simulated, and under what protocol? | `structure_md_manifest.csv`. |
+| Did a simulation finish, hold temperature, and keep the peptide bound? | `structure_md_summary.csv`, especially `status` and `peptide_dissociated`. |
+| What do the cross-correlation matrices contain? | `structure_dccm_summary.csv` for the statistics and file paths, `structure_dccm_residues.csv` for the row and column order. |
 
 ## Sampling summary
 

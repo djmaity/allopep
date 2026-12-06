@@ -1,14 +1,17 @@
 """Command line, stage orchestration, and validation invocation."""
 
 import argparse
+import csv
 import filecmp
 import os
 import shutil
 from pathlib import Path
 
 from . import gaps
+from .dynamics import check_md_dependencies, run_dynamics_stage
+from .dynamics.models import PLATFORM_CHOICES, PRECISION_CHOICES, MDConfig
 from .layout import OUTPUT_BASE, REPO_ROOT, OutputLayout
-from .outputs import load_round_outputs, site_rounds
+from .outputs import DesignOutput, load_round_outputs, site_rounds
 from .peptide_exports import export_peptides
 from .process_control import run_logged
 from .pymol_session import (write_allosteric_site_visualization,
@@ -72,7 +75,56 @@ def parse_args(argv=None):
                           help='Validate and rank existing PepGLAD PDBs with Vina')
     existing.add_argument('--resume', action='store_true',
                           help='Resume sampling using saved rounds and cumulative attempt budgets')
+    existing.add_argument('--md-existing', action='store_true',
+                          help='Simulate the complexes a previous run already '
+                          'selected and ranked, without redesigning or '
+                          'rescoring them')
+    _add_md_arguments(parser)
     return parser.parse_args(argv)
+
+
+def _add_md_arguments(parser):
+    """Molecular dynamics and cross-correlation settings.
+
+    The stage is opt-in because one hundred nanoseconds per candidate is
+    days of GPU time for a cohort of ten.
+    """
+    group = parser.add_argument_group(
+        'molecular dynamics and cross-correlation')
+    group.add_argument('--md', action='store_true',
+                       help='After ranking, simulate the selected complexes '
+                       'and write their dynamic cross-correlation matrices')
+    group.add_argument('--md-top-n', default=10, type=_max_rank,
+                       help='Candidates to simulate, best Vina rank first '
+                       '(default: 10; or "all")')
+    group.add_argument('--md-ns', default=100.0, type=float,
+                       help='Production length per candidate in nanoseconds '
+                       '(default: 100)')
+    group.add_argument('--md-equilibration-ns', default=10.0, type=float,
+                       help='Equilibration per candidate in nanoseconds, '
+                       'excluded from the matrices (default: 10)')
+    group.add_argument('--md-frame-ps', default=20.0, type=float,
+                       help='Trajectory frame interval in picoseconds '
+                       '(default: 20)')
+    group.add_argument('--md-timestep-fs', default=4.0, type=float,
+                       help='Integration timestep in femtoseconds; the '
+                       'default relies on hydrogen mass repartitioning '
+                       '(default: 4)')
+    group.add_argument('--md-platform', default='auto',
+                       choices=PLATFORM_CHOICES,
+                       help='OpenMM platform (default: auto, the fastest '
+                       'usable one)')
+    group.add_argument('--md-precision', default='mixed',
+                       choices=PRECISION_CHOICES,
+                       help='GPU precision (default: mixed)')
+    group.add_argument('--md-seed', default=0, type=int,
+                       help='Integrator and velocity seed (default: 0)')
+    group.add_argument('--md-deadline-hours', default=0.0, type=float,
+                       help='Stop simulating at a checkpoint after this many '
+                       'hours; runs stay resumable (default: no limit)')
+    group.add_argument('--dccm-discard-ns', default=0.0, type=float,
+                       help='Extra production time excluded from the '
+                       'matrices (default: 0)')
 
 
 def _reuse_option(args):
@@ -81,7 +133,85 @@ def _reuse_option(args):
         return '--validate-existing'
     if args.rank_existing:
         return '--rank-existing'
+    if args.md_existing:
+        return '--md-existing'
     return '--resume'
+
+
+def md_config(args):
+    """Resolve the simulation protocol, validating it before any GPU time."""
+    return MDConfig(
+        production_ns=args.md_ns,
+        equilibration_ns=args.md_equilibration_ns,
+        frame_interval_ps=args.md_frame_ps,
+        timestep_fs=args.md_timestep_fs,
+        platform=args.md_platform, precision=args.md_precision,
+        seed=args.md_seed, deadline_hours=args.md_deadline_hours,
+        top_n=args.md_top_n, dccm_discard_ns=args.dccm_discard_ns)
+
+
+def load_selected_designs(layout):
+    """Recover the candidates a previous run selected, for ``--md-existing``.
+
+    The peptide table is the published record of what was selected, so the
+    simulation cohort matches the earlier run without redesigning or
+    revalidating anything.
+    """
+    table = layout.peptides_csv
+    if not table.is_file():
+        raise FileNotFoundError(
+            f'--md-existing needs {table}; run the pipeline far enough to '
+            'publish the peptide table first')
+    designs = []
+    with table.open(newline='', encoding='utf-8') as handle:
+        for row in csv.DictReader(handle):
+            if row.get('validation_status') != 'valid':
+                continue
+            site, sample = int(row['site']), int(row['sample'])
+            designs.append(DesignOutput(
+                path=layout.valid_complex_file(site, sample),
+                site=site, sample=sample,
+                sequence=row.get('peptide_sequence', ''),
+                peptide_chain=row['peptide_chain'],
+                receptor_chains=tuple(
+                    filter(None, (row.get('receptor_chains') or '').split(';')))))
+    if not designs:
+        raise FileNotFoundError(
+            f'{table} lists no valid complexes to simulate')
+    designs.sort(key=lambda design: (design.site, design.sample))
+    return designs
+
+
+def load_ranked_rows(layout):
+    """Read the Vina ranking if it is there; MD order is a preference."""
+    if not layout.vina_ranked.is_file():
+        return []
+    with layout.vina_ranked.open(newline='', encoding='utf-8') as handle:
+        return list(csv.DictReader(handle))
+
+
+def run_dynamics(valid_designs, layout, config):
+    """Simulate the selected cohort and report where the results landed."""
+    summaries, dccm_rows, complete = run_dynamics_stage(
+        valid_designs, layout, config,
+        ranked_rows=load_ranked_rows(layout))
+    if not summaries:
+        print('No candidates were available to simulate')
+        return True
+    print(f'Simulated {len(summaries)} candidates; see {layout.md_summary}')
+    analysed = sum(1 for row in dccm_rows if row['status'] == 'ok')
+    print(f'Wrote {analysed} cross-correlation matrices; '
+          f'see {layout.dccm_summary}')
+    dissociated = [row['id'] for row in summaries
+                   if row.get('peptide_dissociated') is True]
+    if dissociated:
+        print('The peptide lost receptor contact in: '
+              + ', '.join(dissociated)
+              + '. Their matrices do not describe a complex.')
+    if not complete:
+        print('Some simulations stopped short of the requested production '
+              'length; rerun with --md-existing to continue them.')
+    return complete
 
 
 def require_existing_output(layout, option):
@@ -217,9 +347,16 @@ def sampling_config(args):
 def main(argv=None):
     args = parse_args(argv)
     config = sampling_config(args)
-    if not args.validate_existing:
+    dynamics = md_config(args) if (args.md or args.md_existing) else None
+    if not (args.validate_existing or args.md_existing):
         check_vina_dependencies()
+    if dynamics is not None:
+        check_md_dependencies(dynamics)
     layout = OutputLayout.for_input(args.pdb_file, args.output_dir)
+    if args.md_existing:
+        designs = load_selected_designs(layout)
+        complete = run_dynamics(designs, layout, dynamics)
+        return 0 if complete else 2
     reuse_existing = args.validate_existing or args.rank_existing
     if reuse_existing or config.resume:
         require_existing_output(layout, _reuse_option(args))
@@ -267,6 +404,12 @@ def main(argv=None):
         if valid_designs and not args.validate_existing:
             scored = True
             ranked = rank_pepglad_outputs(valid_designs, layout)
+        if valid_designs and dynamics is not None:
+            # After ranking, so the Vina order decides which candidates earn
+            # the GPU time, and inside this block so the peptide table is
+            # still exported if the simulations fail.
+            if not run_dynamics(valid_designs, layout, dynamics):
+                shortfall = True
     except Exception as exc:
         scoring_error = str(exc)
         raise

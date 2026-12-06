@@ -1,34 +1,23 @@
 """Bounded, resumable rejection sampling of physically valid PepGLAD designs."""
 
 import csv
-import fcntl
 import json
 import re
 import time
 from dataclasses import dataclass
-from contextlib import contextmanager
 from itertools import groupby, islice
 from pathlib import Path
 
-from .fileio import atomic_json, atomic_path, sha256
+from .fileio import atomic_json, atomic_path, exclusive_lock, sha256
 from .layout import PACKAGE_DIR, REPO_ROOT
 from .outputs import is_relaxed, load_round_outputs, site_rounds
 from .validation_reports import read_rows
 
 
-@contextmanager
 def sampling_lock(layout):
-    layout.root.mkdir(parents=True, exist_ok=True)
-    with layout.lock_file.open('a') as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise RuntimeError(
-                f'Another sampling process is using {layout.root}') from exc
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    return exclusive_lock(
+        layout.lock_file,
+        f'Another sampling process is using {layout.root}')
 
 
 def next_round_size(target, attempted, valid, previous, cap):

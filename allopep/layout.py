@@ -66,6 +66,10 @@ class OutputLayout:
     def lock_file(self):
         return self.root / '.sampling.lock'
 
+    @property
+    def md_lock_file(self):
+        return self.root / '.md.lock'
+
     # Directories.
 
     @property
@@ -84,6 +88,14 @@ class OutputLayout:
     def score_dir(self):
         return self.root / f'{self.prefix}_vina_score'
 
+    @property
+    def md_dir(self):
+        return self.root / f'{self.prefix}_md'
+
+    @property
+    def dccm_dir(self):
+        return self.root / f'{self.prefix}_dccm'
+
     # Per-site and per-round paths.
 
     def pocket_file(self, site):
@@ -99,6 +111,36 @@ class OutputLayout:
     def valid_complex_file(self, site, sample):
         return (self.valid_complexes_dir / f'site_{site}'
                 / f'{self.prefix}_site_{site}_peptide_{sample}.pdb')
+
+    # Molecular dynamics and cross-correlation paths. One run directory per
+    # candidate holds the trajectory and its resume state; the matrices and
+    # plots are published separately so a trajectory can be discarded without
+    # losing the analysis.
+
+    def candidate_stem(self, site, sample):
+        return f'site_{site}_peptide_{sample}'
+
+    def md_run_dir(self, site, sample):
+        return self.md_dir / self.candidate_stem(site, sample)
+
+    def md_run_files(self, site, sample):
+        """Name every file one simulation owns, keyed by role."""
+        directory = self.md_run_dir(site, sample)
+        return {
+            'start_pdb': directory / 'complex_start.pdb',
+            'trajectory': directory / 'trajectory.dcd',
+            'trajectory_atoms': directory / 'trajectory_atoms.pdb',
+            'checkpoint': directory / 'state.chk',
+            'log': directory / 'md.log',
+            'state': directory / 'run.json',
+        }
+
+    def dccm_file(self, site, sample, kind):
+        stem = f'{self.prefix}_{self.candidate_stem(site, sample)}_dccm_{kind}'
+        return self.dccm_dir / f'{stem}.npy'
+
+    def dccm_plot(self, site, sample, kind):
+        return self.dccm_file(site, sample, kind).with_suffix('.png')
 
     def site_number(self, path):
         """Recover a site number from a design or pocket path, or None."""
@@ -127,6 +169,30 @@ class OutputLayout:
     @property
     def vina_ranked(self):
         return self.score_dir / f'{self.prefix}_vina_ranked.csv'
+
+    @property
+    def md_manifest(self):
+        return self.md_dir / f'{self.prefix}_md_manifest.csv'
+
+    @property
+    def md_summary(self):
+        return self.md_dir / f'{self.prefix}_md_summary.csv'
+
+    @property
+    def dccm_summary(self):
+        return self.dccm_dir / f'{self.prefix}_dccm_summary.csv'
+
+    @property
+    def dccm_residues(self):
+        return self.dccm_dir / f'{self.prefix}_dccm_residues.csv'
+
+    @property
+    def dccm_mean(self):
+        return self.dccm_dir / f'{self.prefix}_dccm_receptor_mean.npy'
+
+    @property
+    def dccm_mean_plot(self):
+        return self.dccm_mean.with_suffix('.png')
 
     # PyMOL session stems; the session and its script share a stem.
 

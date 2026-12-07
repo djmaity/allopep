@@ -92,14 +92,14 @@ Only one sampling controller can use an output directory at a time. For
 `Another sampling process is using ...`, check for the actual live process;
 deleting `.sampling.lock` does not safely resolve a held advisory lock.
 
-## Vina errors or missing ranked rows
+## Vina errors or missing ranks
 
 Inspect the `error` and `warnings` fields in `structure_vina_results.csv`.
 Common causes include chain mismatch, missing or unsupported residue templates,
 Meeko preparation warnings, changed or lost heavy atoms, insufficient worker
 memory, or non-finite `score_total`. Preparation errors fail the complete pose.
 
-The ranked CSV includes only successful jobs. The sampling target counts valid
+Only successful jobs get a `vina_rank`. The sampling target counts valid
 structures, so a scoring error does not schedule a replacement peptide. If a
 valid extra was never selected during sampling, it also need not appear in the
 manifest. See [Vina ranking](scoring.md).

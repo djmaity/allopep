@@ -29,7 +29,7 @@ The pipeline is the `allopep` package, run as `allopep` or `python -m allopep`.
 | `allopep/validation.py` | OpenStructure/CCTBX measurements, policy, parallel workers, and reports. |
 | `allopep/validation_reports.py` | Validation manifest, `ost` invocation, and report-to-design matching. |
 | `allopep/pymol_session.py` | PyMOL scripts and saved sessions. |
-| `allopep/ranking.py` | Valid-design submission, diagnostics, and Vina ranked CSVs. |
+| `allopep/ranking.py` | Valid-design submission, diagnostics, Vina result CSVs, and rank order. |
 | `allopep/recover_relaxation.py` | Inspection and optional recovery of interrupted relaxation. |
 | `allopep/scoring/` | Rigid-pose Meeko/Vina scorer, also usable on its own as `python -m allopep.scoring`. |
 | `install.sh`, `environment.yml` | Pinned dependency setup and the main environment declaration. |

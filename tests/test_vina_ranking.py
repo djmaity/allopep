@@ -18,7 +18,7 @@ from allopep.layout import OutputLayout
 from allopep.pymol_session import write_pymol_session
 from allopep.readme import write_readme
 from allopep.outputs import DesignOutput, load_design_outputs
-from allopep.ranking import check_vina_dependencies
+from allopep.ranking import check_vina_dependencies, vina_ranks
 from allopep.scoring.models import WorkflowConfig
 from allopep.scoring.records import ScoreSuccess, failure
 from allopep.scoring.vina import PoseMetrics, SCORE_TERMS
@@ -236,10 +236,9 @@ class VinaRankingTests(unittest.TestCase):
 
             with patch('allopep.scoring.service.BatchRunner.run',
                        side_effect=score_jobs):
-                ranked = rank_pepglad_outputs(valid, _layout(root))
-            self.assertEqual([(r['site'], r['sample']) for r in ranked],
-                             [(3, 0), (1, 0), (1, 1), (2, 1)])
-            self.assertEqual([r['rank'] for r in ranked], [1, 2, 3, 4])
+                ranks = rank_pepglad_outputs(valid, _layout(root))
+            self.assertEqual(ranks, {'site_3_sample_0': 1, 'site_1_sample_0': 2,
+                                     'site_1_sample_1': 3, 'site_2_sample_1': 4})
             with _layout(root).vina_manifest.open(newline='') as handle:
                 manifest = list(csv.DictReader(handle))
             self.assertEqual(len(manifest), len(valid))
@@ -255,10 +254,8 @@ class VinaRankingTests(unittest.TestCase):
             self.assertEqual(results[0]['protocol_id'],
                              'rigid_meeko_vina_residue_sum_v1')
             self.assertEqual(results[0]['vina_version'], '1.2.7')
-            with _layout(root).vina_ranked.open(newline='') as handle:
-                rows = list(csv.DictReader(handle))
-            self.assertEqual([r['id'] for r in rows],
-                             [r['id'] for r in ranked])
+            self.assertEqual(vina_ranks(results), ranks)
+            self.assertFalse((root / 'target_vina_ranked.csv').exists())
 
     def test_scoring_keeps_its_inputs_and_drops_stale_ones(self):
         """Each job's workspace is kept so a rank can be checked by hand."""
@@ -305,8 +302,7 @@ class VinaRankingTests(unittest.TestCase):
             stale = layout.vina_job_dir('site_9_sample_9')
             stale.mkdir(parents=True)
             (stale / 'complex.pdb').write_text('from an earlier selection\n')
-            for report in (layout.vina_manifest, layout.vina_results,
-                           layout.vina_ranked):
+            for report in (layout.vina_manifest, layout.vina_results):
                 report.parent.mkdir(parents=True, exist_ok=True)
                 report.write_text('old report\n')
 
@@ -326,7 +322,6 @@ class VinaRankingTests(unittest.TestCase):
                 self.assertEqual(main(['target.pdb', '--rank-existing']), 2)
             rank.assert_not_called()
             self.assertFalse(layout.vina_inputs_dir.exists())
-            self.assertFalse(layout.vina_ranked.exists())
             self.assertFalse(layout.vina_results.exists())
             self.assertFalse(layout.vina_manifest.exists())
 
@@ -336,11 +331,10 @@ class VinaRankingTests(unittest.TestCase):
             pdb = root / 'target_0.pdb'
             pdb.write_text('ATOM      1  CA  ALA A   1      0.000   0.000   0.000\n'
                            'ATOM      2  CA  ALA B   1      0.000   0.000   0.000\n')
-            for suffix in ('manifest', 'results', 'ranked'):
+            for suffix in ('manifest', 'results'):
                 (root / f'target_vina_{suffix}.csv').write_text('old report\n')
 
             def fail_jobs(jobs):
-                self.assertFalse(_layout(root).vina_ranked.exists())
                 self.assertFalse(_layout(root).vina_results.exists())
                 return [failure(job, WorkflowConfig(), RuntimeError('failed'))
                         for job in jobs]
@@ -349,7 +343,6 @@ class VinaRankingTests(unittest.TestCase):
                        side_effect=fail_jobs), self.assertRaisesRegex(
                            RuntimeError, 'All 1 Vina scoring jobs failed'):
                 rank_pepglad_outputs([design(pdb)], _layout(root))
-            self.assertFalse(_layout(root).vina_ranked.exists())
             with _layout(root).vina_results.open(newline='') as handle:
                 result = next(csv.DictReader(handle))
             self.assertIn('failed', result['error'])
@@ -402,7 +395,8 @@ class VinaRankingTests(unittest.TestCase):
                          'PepGLAD/input/target_allosteric_site_N.json',
                          'PepGLAD/output/',
                          'Vina/input/site_N_sample_M/',
-                         'Vina/output/target_vina_ranked.csv',
+                         'Vina/output/',
+                         'target_vina_results.csv',
                          'validation/',
                          'target_peptides.csv',
                          'target_valid_complexes/site_N/'):

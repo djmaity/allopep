@@ -64,8 +64,7 @@ structure_output/
     │       └── box.json
     └── output/
         ├── structure_vina_manifest.csv
-        ├── structure_vina_results.csv
-        └── structure_vina_ranked.csv
+        └── structure_vina_results.csv
 ```
 
 > **Output directories from before this layout cannot be reused**
@@ -88,7 +87,7 @@ structure_output/
 | Did generation or relaxation fail? | Round `summary.jsonl`, `pepglad.log`, and any per-design error records. |
 | Which structures were selected? | `structure_peptides.csv`, the valid-complex copies, and each site's `selected` checkpoint entries. |
 | Which structures were scored? | `structure_vina_manifest.csv`. |
-| Which score should determine rank? | `score_total` in `structure_vina_ranked.csv`. |
+| Which score should determine rank? | `vina_score` and `vina_rank` in `structure_peptides.csv`; `score_total` in `structure_vina_results.csv`. |
 | Why is a valid structure absent from ranking? | Selection limit, then `structure_vina_results.csv` and its per-design error fields. |
 | What exactly did a tool run on? | `GAPS/command.txt`, each round's `command.txt`, and each scoring job's `Vina/input/<job>/box.json`. |
 
@@ -133,6 +132,10 @@ units, rank, status and error, buried SASA, receptor contacts at 5 Å, and minim
 interface distance. Scoring failures keep a row with blank score and rank;
 validation-only runs use `vina_status=not_run`. No passing complexes produces
 a header-only CSV and no copied PDBs.
+
+`vina_rank` is 1 for the lowest `vina_score`; ties go to the lower site, then
+the lower sample. Rows stay in site and sample order, so sort by `vina_rank` to
+see the best designs first.
 
 ## Report and structure retention
 

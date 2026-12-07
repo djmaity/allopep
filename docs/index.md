@@ -14,7 +14,7 @@ rank the accepted structures.
 | 3. Generate | PepGLAD samples peptides, idealizes geometry, and applies OpenMM relaxation. | Candidate complexes and generation records. |
 | 4. Validate | Each usable complex must pass all 16 physical-validity criteria. | Accepted structures and rejection details. |
 | 5. Continue | Sites receive more samples until the overall target or shared cap is reached, or separately per site with `--peptides-per-site`. | A resumable sampling summary. |
-| 6. Rank | Vina scores the selected valid structures. | A CSV ordered by increasing `score_total`. |
+| 6. Rank | Vina scores the selected valid structures. | A score and rank per structure, 1 for the lowest `score_total`. |
 
 > **What a result establishes**
 >

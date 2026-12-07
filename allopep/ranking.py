@@ -42,10 +42,21 @@ def clear_vina_cohort(layout):
     they are removed together. Keeping inputs whose results have gone
     would leave the directory describing complexes it cannot account for.
     """
-    for report in (layout.vina_manifest, layout.vina_results,
-                   layout.vina_ranked):
+    for report in (layout.vina_manifest, layout.vina_results):
         report.unlink(missing_ok=True)
     shutil.rmtree(layout.vina_inputs_dir, ignore_errors=True)
+
+
+def vina_ranks(results):
+    """Rank successful Vina totals ascending, ties broken by site and sample.
+
+    ``results`` are rows of the results CSV, as written or as read back;
+    failed jobs get no rank. Returns ``{job id: rank}``, starting at one.
+    """
+    ok = sorted((row for row in results if row['status'] == 'ok'),
+                key=lambda row: (float(row['score_total']),
+                                 int(row['site']), int(row['sample'])))
+    return {row['id']: rank for rank, row in enumerate(ok, 1)}
 
 
 def rank_pepglad_outputs(valid_designs, layout):
@@ -55,6 +66,8 @@ def rank_pepglad_outputs(valid_designs, layout):
     scoring failure never changes the physical-validity or sampling policy.
     Every job keeps the complex, the prepared PDBQT files and the box it
     was scored with, so a rank can be checked without rerunning AlloPep.
+    Writes the manifest and results CSVs; returns ``vina_ranks`` of the
+    results, which the peptide table recomputes from the results CSV.
     """
     from .scoring.service import BatchRunner
     from .scoring.models import CombinedStructure, ScoreJob, WorkflowConfig
@@ -65,7 +78,6 @@ def rank_pepglad_outputs(valid_designs, layout):
     layout.score_dir.mkdir(parents=True, exist_ok=True)
     manifest_file = layout.vina_manifest
     result_file = layout.vina_results
-    ranked_file = layout.vina_ranked
     clear_vina_cohort(layout)
     if not valid_designs:
         raise ValueError('No validated PepGLAD structures to score')
@@ -123,13 +135,8 @@ def rank_pepglad_outputs(valid_designs, layout):
         records.append(row)
     fields = (*IDENTITY_FIELDS, *RESULT_FIELDS)
     atomic_csv(result_file, fields, records)
-    ranked = [row.copy() for row in records if row['status'] == 'ok']
-    if not ranked:
+    ranks = vina_ranks(records)
+    if not ranks:
         raise RuntimeError(f'All {len(records)} Vina scoring jobs failed; '
                            f'see {result_file}')
-    ranked.sort(key=lambda row: (
-        row['score_total'], row['site'], row['sample']))
-    for rank, row in enumerate(ranked, 1):
-        row['rank'] = rank
-    atomic_csv(ranked_file, ('rank', *fields), ranked)
-    return ranked
+    return ranks

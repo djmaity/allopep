@@ -7,6 +7,7 @@ import shutil
 
 from . import gaps
 from .fileio import atomic_csv, atomic_path
+from .ranking import vina_ranks
 
 
 FIELDS = (
@@ -45,10 +46,9 @@ def export_peptides(designs, layout, input_pdb, *, scored=False,
                  for r in gaps.load_score_records(layout.gaps_scores)}
     if scored:
         if layout.vina_results.exists():
-            scores = {row['id']: row for row in _csv_rows(layout.vina_results)}
-        if layout.vina_ranked.exists():
-            ranks = {row['id']: row['rank']
-                     for row in _csv_rows(layout.vina_ranked)}
+            results = _csv_rows(layout.vina_results)
+            scores = {row['id']: row for row in results}
+            ranks = vina_ranks(results)
     for design in sorted(designs, key=lambda d: (d.site, d.sample)):
         checked = validation[design.resolved_path]
         if checked['status'] != 'valid':

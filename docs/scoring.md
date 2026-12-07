@@ -42,7 +42,10 @@ Reports are written under `structure_output/Vina/output/`:
 | --- | --- |
 | `structure_vina_manifest.csv` | Selected valid designs, chain IDs, input hashes, and preparation settings. |
 | `structure_vina_results.csv` | Every submitted design, including failures, all score components, normalized diagnostics, hashes, software versions, and errors. |
-| `structure_vina_ranked.csv` | Successful finite totals, ordered ascending, with rank starting at one. |
+
+The rank appears as `vina_rank` in `structure_peptides.csv`: successful finite
+totals ordered ascending, starting at one, with ties broken by site and then
+sample. Failed jobs have no rank.
 
 Each scoring job runs in a disposable worker, preparing its inputs in
 `structure_output/Vina/input/site_N_sample_M/` and leaving them there:

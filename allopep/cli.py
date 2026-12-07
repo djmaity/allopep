@@ -267,13 +267,13 @@ def main(argv=None):
     if not valid_designs and not args.validate_existing:
         clear_vina_cohort(layout)
 
-    scored, scoring_error, ranked = False, '', []
+    scored, scoring_error, ranks = False, '', {}
     try:
         pymol_session = write_pymol_session(valid_designs, layout)
         print(f'PyMOL session: {pymol_session}')
         if valid_designs and not args.validate_existing:
             scored = True
-            ranked = rank_pepglad_outputs(valid_designs, layout)
+            ranks = rank_pepglad_outputs(valid_designs, layout)
     except Exception as exc:
         scoring_error = str(exc)
         raise
@@ -287,10 +287,10 @@ def main(argv=None):
         print('No PepGLAD structures passed OpenStructure validation; '
               f'see {validation_csv}')
     elif not args.validate_existing:
-        failures = len(valid_designs) - len(ranked)
-        print(f'Ranked {len(ranked)} PepGLAD structures by Vina score_total '
+        failures = len(valid_designs) - len(ranks)
+        print(f'Ranked {len(ranks)} PepGLAD structures by Vina score_total '
               f'({failures} scoring failures); '
-              f'see {layout.vina_ranked} and {layout.vina_results}')
+              f'see vina_rank in {table} and {layout.vina_results}')
     if shortfall:
         print('The requested valid-complex count was not reached; '
               'partial results were retained. Exiting with status 2.')

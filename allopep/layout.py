@@ -114,7 +114,7 @@ class OutputLayout:
     def designs_dir(self):
         return self.pepglad_dir / 'output'
 
-    # Vina: a prepared workspace per complex in, ranked scores out.
+    # Vina: a prepared workspace per complex in, scores out.
 
     @property
     def vina_dir(self):
@@ -172,10 +172,6 @@ class OutputLayout:
     @property
     def vina_results(self):
         return self.score_dir / f'{self.prefix}_vina_results.csv'
-
-    @property
-    def vina_ranked(self):
-        return self.score_dir / f'{self.prefix}_vina_ranked.csv'
 
     # PyMOL session stems; the session and its script share a stem.
 

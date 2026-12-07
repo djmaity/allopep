@@ -52,9 +52,8 @@ produced, so no stage has to be taken on trust.
 
 | File | What it answers |
 | --- | --- |
-| `{layout.peptides_csv.name}` | One row per selected complex: sequence, pocket, validation and Vina score. |
+| `{layout.peptides_csv.name}` | One row per selected complex: sequence, pocket, validation, Vina score and `vina_rank` (1 is the best `score_total`). |
 | `{complexes}/site_N/` | The selected complexes themselves, receptor and peptide in one PDB. |
-| `{vina}/{scores}/{layout.vina_ranked.name}` | The ranking, best `score_total` first. |
 | `{layout.site_session_stem}.pse` | PyMOL session of the receptor coloured by GAPS score, with the selected pockets. |
 | `{layout.aligned_session_stem}.pse` | PyMOL session of the selected peptides aligned on the original receptor. |
 | `{layout.sampling_summary.name}` | How many candidates were attempted and accepted per site, and why each site stopped. |
@@ -158,7 +157,6 @@ that was generated rather than a pose Vina found.
 | --- | --- |
 | `{layout.vina_manifest.name}` | What was submitted for scoring, with a SHA-256 per complex. |
 | `{layout.vina_results.name}` | Every job's outcome, including failures and their error text. |
-| `{layout.vina_ranked.name}` | Successful jobs only, ranked by `score_total` ascending. |
 
 ## Repeating or extending this run
 

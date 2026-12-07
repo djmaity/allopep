@@ -118,15 +118,13 @@ class PeptideExportTests(unittest.TestCase):
 
     def test_csv_joins_scores_and_keeps_failed_or_missing_outcomes(self):
         scores = [
-            {'id': self.designs[0].job_id, 'status': 'ok', 'score_total': -7.5,
-             'score_units': 'kcal/mol', 'protocol_id': 'test', 'error': ''},
-            {'id': self.designs[1].job_id, 'status': 'error',
-             'score_total': 'nan', 'error': 'bad residue'},
+            {'id': self.designs[0].job_id, 'site': 1, 'sample': 0,
+             'status': 'ok', 'score_total': -7.5, 'score_units': 'kcal/mol',
+             'protocol_id': 'test', 'error': ''},
+            {'id': self.designs[1].job_id, 'site': 1, 'sample': 8,
+             'status': 'error', 'score_total': 'nan', 'error': 'bad residue'},
         ]
         atomic_csv(self.layout.vina_results, tuple(scores[0]), scores)
-        atomic_csv(self.layout.vina_ranked, ('id', 'rank'),
-                   [{'id': self.designs[0].job_id, 'rank': 1},
-                    {'id': self.designs[1].job_id, 'rank': 2}])
         export_peptides(self.designs, self.layout, self.layout.input_pdb,
                         scored=True, scoring_error='worker stopped')
         first, failed, missing = self.rows()
@@ -139,6 +137,18 @@ class PeptideExportTests(unittest.TestCase):
         self.assertEqual(missing['vina_error'], 'worker stopped')
         self.assertEqual(len(list(self.layout.valid_complexes_dir.glob(
             '**/*.pdb'))), 3)
+
+    def test_rank_comes_from_results_lowest_total_first(self):
+        """Ties go to the lower site, then sample, as in the ranker."""
+        scores = [{'id': design.job_id, 'site': design.site,
+                   'sample': design.sample, 'status': 'ok',
+                   'score_total': total}
+                  for design, total in zip(self.designs, (-7.5, -9.0, -7.5))]
+        atomic_csv(self.layout.vina_results, tuple(scores[0]), scores)
+        export_peptides(self.designs, self.layout, self.layout.input_pdb,
+                        scored=True)
+        self.assertEqual([r['vina_rank'] for r in self.rows()],
+                         ['2', '1', '3'])
 
     def existing_main(self, arguments):
         """Run the real selection/export flow around saved validation data."""
@@ -156,9 +166,10 @@ class PeptideExportTests(unittest.TestCase):
             return main([str(self.layout.input_pdb), *arguments])
 
     def test_existing_exports_partial_results_and_skips_stale_scores(self):
-        atomic_csv(self.layout.vina_results, ('id', 'status', 'score_total'),
-                   [{'id': self.designs[0].job_id, 'status': 'ok',
-                     'score_total': -99}])
+        atomic_csv(self.layout.vina_results,
+                   ('id', 'site', 'sample', 'status', 'score_total'),
+                   [{'id': self.designs[0].job_id, 'site': 1, 'sample': 0,
+                     'status': 'ok', 'score_total': -99}])
         self.assertEqual(self.existing_main([
             '--validate-existing', '-n', '2']), 0)
         self.assertEqual(len(self.rows()), 2)

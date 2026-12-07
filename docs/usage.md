@@ -18,7 +18,7 @@ allopep input/structure.pdb \
 This designs against the highest-ranked pocket, samples lengths **8–12**, and
 seeks five physically valid structures with at most 500 candidate attempts.
 Results use the input filename stem: `structure.pdb` maps to
-`output/structure_output/` under the current directory.
+`structure_output/` under the current directory.
 
 Use `-o` to choose a different parent folder:
 
@@ -49,7 +49,7 @@ allopep PDB_FILE [OPTIONS]
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `pdb_file` | Required | Receptor PDB path; its stem determines the output directory. |
-| `-o`, `--output-dir` | `./output` | Parent folder for results, written to `OUTPUT_DIR/<input-stem>_output/`. |
+| `-o`, `--output-dir` | `.` | Parent folder for results, written to `OUTPUT_DIR/<input-stem>_output/`. |
 | `-r`, `--max_rank` | `all` | Use every ranked GAPS pocket, or the first positive integer number of pockets. |
 | `-l`, `--length_min` | `5` | Minimum generated peptide length, inclusive. |
 | `-L`, `--length_max` | `10` | Maximum length, exclusive in PepGLAD. |

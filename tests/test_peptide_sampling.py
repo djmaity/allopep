@@ -141,7 +141,7 @@ class SamplingTests(unittest.TestCase):
         site = self.state()['sites'][0]
         self.assertEqual(site['attempted'], 40)
         self.assertEqual(site['completion_reason'], 'target_reached')
-        csv_path = self.out / 'target_vina_score/target_pepglad_validation.csv'
+        csv_path = self.layout.validation_reports(self.layout.validation_dir)[0]
         with csv_path.open() as handle:
             self.assertEqual(len(list(csv.DictReader(handle))), 40)
 
@@ -264,7 +264,8 @@ class SamplingTests(unittest.TestCase):
         self.assertEqual(self.state()['sites'][0]['attempted'], 8)
         for path, content in before.items():
             self.assertEqual(path.read_bytes(), content)
-        with (self.out / 'target_vina_score/target_pepglad_validation.csv').open() as handle:
+        with self.layout.validation_reports(
+                self.layout.validation_dir)[0].open() as handle:
             self.assertEqual(len(list(csv.DictReader(handle))), 8)
 
     def test_validated_rounds_resume_without_deleting_any_pdb(self):
@@ -306,7 +307,7 @@ class SamplingTests(unittest.TestCase):
         self.assertTrue(self.controller().run().shortfall)
         # Simulate cumulative reports saved before the scorer migration.
         old_reports = self.out / 'target_rosetta_score'
-        (self.out / 'target_vina_score').rename(old_reports)
+        self.layout.validation_dir.rename(old_reports)
         historical_csv = old_reports / 'target_pepglad_validation.csv'
         historical_bytes = historical_csv.read_bytes()
         self.config = replace(self.config, resume=True)
@@ -319,7 +320,8 @@ class SamplingTests(unittest.TestCase):
         self.assertEqual(result.selected[0].sample, 8)
         self.assertEqual(self.state()['sites'][0]['attempted'], 16)
         self.assertEqual(historical_csv.read_bytes(), historical_bytes)
-        with (self.out / 'target_vina_score/target_pepglad_validation.csv').open() as handle:
+        with self.layout.validation_reports(
+                self.layout.validation_dir)[0].open() as handle:
             self.assertEqual(len(list(csv.DictReader(handle))), 16)
 
     def test_interruption_before_outputs_keeps_reserved_attempts_charged(self):
@@ -377,7 +379,7 @@ class SamplingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'input'):
             self.controller()
         self.pdb.write_text('input receptor\n')
-        pocket = self.out / 'target_allosteric_sites/target_allosteric_site_1.json'
+        pocket = self.layout.pocket_file(1)
         atomic_json(pocket, [['A', [2, ' ']]])
         with self.assertRaisesRegex(ValueError, 'pocket differs'):
             self.controller()
@@ -400,14 +402,13 @@ class SamplingTests(unittest.TestCase):
     def test_pre_round_site_layout_is_rejected(self):
         """Designs directly in a site directory are the removed legacy shape."""
         self.config = replace(self.config, resume=True)
-        directory = self.out / 'target_PepGLAD_outputs/target_allosteric_site_1_codesign'
+        directory = self.layout.site_dir(1)
         directory.mkdir(parents=True)
         atomic_json(directory / 'round.json', {'site': 1, 'start': 0, 'count': 8})
         self.generate(self.config, str(self.pdb), None, directory, 8,
                       deadline=time.monotonic() + 60)
         (directory / 'round.json').unlink()
-        atomic_json(self.out / 'target_allosteric_sites/target_allosteric_site_1.json',
-                    [['A', [1, ' ']]])
+        atomic_json(self.layout.pocket_file(1), [['A', [1, ' ']]])
         with self.assertRaisesRegex(ValueError, 'round_NNNNNN subdirectories'):
             self.controller()
 
@@ -504,7 +505,7 @@ class SamplingTests(unittest.TestCase):
                 sample.assert_not_called()
                 gaps.assert_not_called()
                 site_view.assert_called_once_with(
-                    OutputLayout.at(Path('output/target_output'), 'target'))
+                    OutputLayout.at(Path('target_output'), 'target'))
                 self.assertEqual(rank.call_count, int(option == '--rank-existing'))
                 expected = [designs[0], designs[1]]
                 if per_site:

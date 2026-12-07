@@ -14,7 +14,8 @@ from .peptide_exports import export_peptides
 from .process_control import run_logged
 from .pymol_session import (write_allosteric_site_visualization,
                             write_pymol_session)
-from .ranking import check_vina_dependencies, rank_pepglad_outputs
+from .ranking import (check_vina_dependencies, clear_vina_cohort,
+                      rank_pepglad_outputs)
 from .sampling import (SamplingConfig, SamplingController, require_resume,
                        sampling_lock, select_valid_designs)
 from .validation_reports import read_rows, run_ost, write_manifest
@@ -41,7 +42,7 @@ def parse_args(argv=None):
     parser.add_argument('-o', '--output-dir', default=OUTPUT_BASE, type=Path,
                         help='Parent folder for results, which are written '
                         'to OUTPUT_DIR/<input-stem>_output/ '
-                        '(default: ./output)')
+                        '(default: the current directory)')
     parser.add_argument('-r', '--max_rank', default='all', type=_max_rank,
                         help='Number of ranked GAPS pockets to design (default: "all"; or a positive integer)')
     parser.add_argument('-l', '--length_min', default=5, type=int,
@@ -106,7 +107,7 @@ def prepare_input_pdb(input_pdb, layout, validate_existing=False):
     """Keep the input PDB with its output and reuse it for later validation."""
     input_pdb = Path(input_pdb)
     out_dir = layout.root
-    saved_pdb = out_dir / input_pdb.name
+    saved_pdb = layout.input_pdb
     if validate_existing and saved_pdb.is_file():
         return str(saved_pdb.resolve())
 
@@ -230,8 +231,8 @@ def main(argv=None):
     if not reuse_existing:
         require_resume(layout, config.resume)
     pdb_file = prepare_input_pdb(args.pdb_file, layout, reuse_existing)
-    layout.score_dir.mkdir(parents=True, exist_ok=True)
-    validation_csv = layout.validation_reports(layout.score_dir)[0]
+    layout.validation_dir.mkdir(parents=True, exist_ok=True)
+    validation_csv = layout.validation_reports(layout.validation_dir)[0]
     shortfall = False
     if reuse_existing:
         generated = find_existing_pepglad_outputs(layout)
@@ -240,7 +241,8 @@ def main(argv=None):
         session = write_allosteric_site_visualization(layout)
         print(f'Allosteric site visualization: {session.with_suffix(".pml")} and {session}')
         valid_designs = run_openstructure_validation(
-            generated, layout.score_dir, layout, config.peptide_chain, pdb_file)
+            generated, layout.validation_dir, layout, config.peptide_chain,
+            pdb_file)
         valid_designs = select_valid_designs(valid_designs, config)
         sites = {design.site for design in generated}
         sites.update(site for pocket in layout.sites_dir.glob('*.json')
@@ -249,7 +251,8 @@ def main(argv=None):
                                        if config.peptides_per_site else 1)
         shortfall = len(valid_designs) < target
     else:
-        gaps.run_gaps(pdb_file, out_dir=str(layout.root))
+        gaps.run_gaps(pdb_file, out_dir=str(layout.gaps_out_dir),
+                      command_file=layout.gaps_command)
         contexts = gaps.select_guidance_contexts(
             pdb_file, layout.gaps_scores, max_rank=args.max_rank,
         )
@@ -260,9 +263,7 @@ def main(argv=None):
         print(f'Sampling summary: {result.summary_path}')
 
     if not valid_designs and not args.validate_existing:
-        for report in (layout.vina_ranked, layout.vina_results,
-                       layout.vina_manifest):
-            report.unlink(missing_ok=True)
+        clear_vina_cohort(layout)
 
     scored, scoring_error, ranked = False, '', []
     try:

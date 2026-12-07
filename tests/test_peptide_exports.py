@@ -68,7 +68,7 @@ class PeptideExportTests(unittest.TestCase):
         } for d in self.designs]
         validation.append({'path': str(self.rejected.resolve()),
                            'status': 'invalid'})
-        atomic_csv(self.layout.validation_reports(self.layout.score_dir)[0],
+        atomic_csv(self.layout.validation_reports(self.layout.validation_dir)[0],
                    tuple(validation[0]), validation)
 
     def rows(self):

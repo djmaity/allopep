@@ -38,7 +38,7 @@ def export_peptides(designs, layout, input_pdb, *, scored=False,
     validation, scores, ranks = {}, {}, {}
     if designs:
         validation = {row['path']: row for row in _csv_rows(
-            layout.validation_reports(layout.score_dir)[0])}
+            layout.validation_reports(layout.validation_dir)[0])}
         residues = {residue.key: residue for residue in
                     gaps.load_scored_residues(input_pdb, layout.gaps_scores)}
         names = {(r['chain'], r['number'], r['icode']): r['resname']

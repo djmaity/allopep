@@ -11,7 +11,7 @@ from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE_DIR.parent
-OUTPUT_BASE = Path('output')
+OUTPUT_BASE = Path('.')
 
 _VALIDATION_SUFFIXES = ('.csv', '.jsonl', '_manifest.json')
 
@@ -22,6 +22,12 @@ class OutputLayout:
 
     Names are derived here and nowhere else, so renaming an artifact is a
     single edit. Site numbers start at 1.
+
+    One directory holds one input structure's whole run. Below it, each
+    external tool gets a directory holding what it consumed and what it
+    produced, so a stage can be re-read or re-run on its own. GAPS has no
+    ``input`` directory because its only input is the saved receptor,
+    which every stage shares and which stays at the top level.
     """
 
     root: Path
@@ -40,19 +46,12 @@ class OutputLayout:
     def resolved(self):
         return OutputLayout(self.root.resolve(), self.prefix)
 
-    # Files directly under the output directory.
+    # Files and directories directly under the output directory.
 
     @property
     def input_pdb(self):
+        """The saved receptor, which every stage reads."""
         return self.root / f'{self.prefix}.pdb'
-
-    @property
-    def gaps_scores(self):
-        return self.root / f'{self.prefix}_GAPS_scores.json'
-
-    @property
-    def gaps_output_pdb(self):
-        return self.root / f'{self.prefix}_GAPS_output.pdb'
 
     @property
     def sampling_summary(self):
@@ -63,26 +62,75 @@ class OutputLayout:
         return self.root / f'{self.prefix}_peptides.csv'
 
     @property
+    def readme(self):
+        return self.root / 'README.md'
+
+    @property
     def lock_file(self):
         return self.root / '.sampling.lock'
-
-    # Directories.
-
-    @property
-    def sites_dir(self):
-        return self.root / f'{self.prefix}_allosteric_sites'
-
-    @property
-    def designs_dir(self):
-        return self.root / f'{self.prefix}_PepGLAD_outputs'
 
     @property
     def valid_complexes_dir(self):
         return self.root / f'{self.prefix}_valid_complexes'
 
     @property
+    def validation_dir(self):
+        """Cumulative OpenStructure reports, written even without Vina."""
+        return self.root / 'validation'
+
+    # GAPS: the saved receptor in, scored residues out.
+
+    @property
+    def gaps_dir(self):
+        return self.root / 'GAPS'
+
+    @property
+    def gaps_out_dir(self):
+        return self.gaps_dir / 'output'
+
+    @property
+    def gaps_command(self):
+        return self.gaps_dir / 'command.txt'
+
+    @property
+    def gaps_scores(self):
+        return self.gaps_out_dir / f'{self.prefix}_GAPS_scores.json'
+
+    @property
+    def gaps_output_pdb(self):
+        return self.gaps_out_dir / f'{self.prefix}_GAPS_output.pdb'
+
+    # PepGLAD: pocket definitions in, per-round design directories out.
+
+    @property
+    def pepglad_dir(self):
+        return self.root / 'PepGLAD'
+
+    @property
+    def sites_dir(self):
+        return self.pepglad_dir / 'input'
+
+    @property
+    def designs_dir(self):
+        return self.pepglad_dir / 'output'
+
+    # Vina: a prepared workspace per complex in, ranked scores out.
+
+    @property
+    def vina_dir(self):
+        return self.root / 'Vina'
+
+    @property
+    def vina_inputs_dir(self):
+        return self.vina_dir / 'input'
+
+    @property
     def score_dir(self):
-        return self.root / f'{self.prefix}_vina_score'
+        return self.vina_dir / 'output'
+
+    def vina_job_dir(self, job_id):
+        """Everything one scoring job fed to Meeko and Vina."""
+        return self.vina_inputs_dir / job_id
 
     # Per-site and per-round paths.
 
@@ -109,7 +157,8 @@ class OutputLayout:
         return int(match.group(1)) if match else None
 
     # Reports. The same three validation reports are written both into
-    # the score directory and into each sampling round directory.
+    # the cumulative validation directory and into each sampling round
+    # directory.
 
     def validation_reports(self, directory):
         return tuple(

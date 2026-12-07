@@ -40,9 +40,9 @@ member and does not determine the pocket's extent or rank.
 
 ## Full-precision scores and residue mapping
 
-GAPS writes `structure_GAPS_scores.json` with schema version `1` and a
-`residues` list. Records contain the chain, residue number, insertion code,
-residue name, Cα coordinates, and full-precision sigmoid score.
+GAPS writes `GAPS/output/structure_GAPS_scores.json` with schema version `1`
+and a `residues` list. Records contain the chain, residue number, insertion
+code, residue name, Cα coordinates, and full-precision sigmoid score.
 
 Before selection, AlloPep checks the records against the original receptor:
 

@@ -111,7 +111,7 @@ Use the launcher and Python module from the same environment:
 ```bash
 conda run --no-capture-output -n allopep python -c "import pymol"
 conda run --no-capture-output -n allopep \
-  pymol -cq output/structure_output/structure_allosteric_site.pml
+  pymol -cq structure_output/structure_allosteric_site.pml
 ```
 
 The second command checks the generated script without opening a GUI. A GUI

@@ -1,10 +1,13 @@
 # Outputs and visualization
 
 An input named `input/structure.pdb` uses the output prefix `structure` and
-writes under `output/structure_output/`. The `output/` folder is relative to the
-current directory, and `-o DIR` replaces it with `DIR/`. Output naming depends
-on the filename stem rather than the full input path. A different input with the
-same basename is rejected if it conflicts with the saved receptor.
+writes to `structure_output/` in the current directory; `-o DIR` writes to
+`DIR/structure_output/` instead. Output naming depends on the filename stem
+rather than the full input path. A different input with the same basename is
+rejected if it conflicts with the saved receptor.
+
+Below the top level, each external tool has a directory holding the inputs it
+was given as well as the outputs it produced.
 
 ## Directory map
 
@@ -12,46 +15,71 @@ The following layout is schematic; optional files depend on how far the run
 progressed:
 
 ```text
-output/structure_output/
+structure_output/
 ├── structure.pdb
-├── structure_GAPS_scores.json
-├── structure_GAPS_output.pdb
-├── structure_allosteric_sites/
-│   └── structure_allosteric_site_1.json
-├── structure_allosteric_site.pml
-├── structure_allosteric_site.pse
 ├── structure_sampling_summary.json
 ├── structure_peptides.csv
+├── structure_allosteric_site.pml
+├── structure_allosteric_site.pse
+├── structure_pepglad_aligned.pse
 ├── structure_valid_complexes/
 │   └── site_1/
 │       └── structure_site_1_peptide_0.pdb
-├── structure_PepGLAD_outputs/
-│   └── structure_allosteric_site_1_codesign/
-│       └── round_000001/
-│           ├── round.json
-│           ├── summary.jsonl
-│           ├── structure_0.pdb
-│           ├── pepglad.log
-│           ├── validation.log
-│           ├── structure_pepglad_validation_manifest.json
-│           ├── structure_pepglad_validation.csv
-│           └── structure_pepglad_validation.jsonl
-├── structure_pepglad_aligned.pse
-└── structure_vina_score/
-    ├── structure_pepglad_validation_manifest.json
-    ├── structure_pepglad_validation.csv
-    ├── structure_pepglad_validation.jsonl
-    ├── structure_vina_manifest.csv
-    ├── structure_vina_results.csv
-    └── structure_vina_ranked.csv
+├── validation/
+│   ├── structure_pepglad_validation_manifest.json
+│   ├── structure_pepglad_validation.csv
+│   └── structure_pepglad_validation.jsonl
+├── GAPS/
+│   ├── command.txt
+│   └── output/
+│       ├── structure_GAPS_scores.json
+│       └── structure_GAPS_output.pdb
+├── PepGLAD/
+│   ├── input/
+│   │   └── structure_allosteric_site_1.json
+│   └── output/
+│       └── structure_allosteric_site_1_codesign/
+│           └── round_000001/
+│               ├── command.txt
+│               ├── round.json
+│               ├── summary.jsonl
+│               ├── structure_0.pdb
+│               ├── invalid_designs/
+│               ├── pepglad.log
+│               ├── validation.log
+│               ├── structure_pepglad_validation_manifest.json
+│               ├── structure_pepglad_validation.csv
+│               └── structure_pepglad_validation.jsonl
+└── Vina/
+    ├── input/
+    │   └── site_1_sample_0/
+    │       ├── complex.pdb
+    │       ├── receptor.pdb
+    │       ├── receptor.pdbqt
+    │       ├── peptide.pdb
+    │       ├── peptide.pdbqt
+    │       └── box.json
+    └── output/
+        ├── structure_vina_manifest.csv
+        ├── structure_vina_results.csv
+        └── structure_vina_ranked.csv
 ```
+
+> **Output directories from before this layout cannot be reused**
+>
+> An older run keeps its results under different names, so this version does
+> not find them. `--resume` refuses that run's
+> `structure_sampling_summary.json` as written by an older output layout, and
+> `--validate-existing` and `--rank-existing` report no PepGLAD PDBs because
+> nothing is under `PepGLAD/output/`. Those runs stay readable as they are;
+> run into a new directory to use this version.
 
 ## Which artifact answers which question?
 
 | Question | Inspect |
 | --- | --- |
 | What receptor was used? | Saved `structure.pdb` and input hashes in reports/checkpoint. |
-| Which residues were scored or selected? | `structure_GAPS_scores.json` and the pocket JSON files. |
+| Which residues were scored or selected? | `GAPS/output/structure_GAPS_scores.json` and the pocket JSON files under `PepGLAD/input/`. |
 | Was the overall or per-site target reached? | `structure_sampling_summary.json`. |
 | Why was a candidate rejected? | Its round validation CSV and JSONL. |
 | Did generation or relaxation fail? | Round `summary.jsonl`, `pepglad.log`, and any per-design error records. |
@@ -59,6 +87,7 @@ output/structure_output/
 | Which structures were scored? | `structure_vina_manifest.csv`. |
 | Which score should determine rank? | `score_total` in `structure_vina_ranked.csv`. |
 | Why is a valid structure absent from ranking? | Selection limit, then `structure_vina_results.csv` and its per-design error fields. |
+| What exactly did a tool run on? | `GAPS/command.txt`, each round's `command.txt`, and each scoring job's `Vina/input/<job>/box.json`. |
 
 ## Sampling summary
 
@@ -129,12 +158,13 @@ together. Renaming candidates or editing cached reports can invalidate resume.
 
 ```bash
 conda run --no-capture-output -n allopep \
-  pymol output/structure_output/structure_allosteric_site.pse
+  pymol structure_output/structure_allosteric_site.pse
 ```
 
 The allosteric-site session and matching `.pml` script are created before peptide
 sampling. They load the saved original receptor and apply full-precision scores
-from `structure_GAPS_scores.json`, colored from blue (0) to red (1), with
+from `GAPS/output/structure_GAPS_scores.json`, colored from blue (0) to
+red (1), with
 unscored residues gray. Selected pocket surfaces appear in the `sites` group.
 Residue identities, including insertion codes, control score mapping.
 `--validate-existing` and `--rank-existing` also refresh these files using
@@ -144,7 +174,7 @@ the saved pocket definitions.
 
 ```bash
 conda run --no-capture-output -n allopep \
-  pymol output/structure_output/structure_pepglad_aligned.pse
+  pymol structure_output/structure_pepglad_aligned.pse
 ```
 
 The original input receptor is named `structure`. Pocket surfaces use names

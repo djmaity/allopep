@@ -218,8 +218,12 @@ __marimo__/
 # Exclude pepGLAD weights downloaded by install.sh
 checkpoints.zip
 
-# Directories to ignore
-GAPS/
-PepGLAD/
+# Directories to ignore. The two vendored tools are anchored to the
+# repository root so that they do not also match the GAPS/ and PepGLAD/
+# stage directories inside an output directory.
+/GAPS/
+/PepGLAD/
 input/
 output/
+# Results land in ./<input-stem>_output/ unless -o says otherwise.
+*_output/

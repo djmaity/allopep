@@ -141,7 +141,7 @@ report rows retain the manifest order.
 ## Inspect the reports
 
 For an input named `structure.pdb`, cumulative reports are under
-`output/structure_output/structure_vina_score/`:
+`structure_output/validation/`:
 
 | File | Contents |
 | --- | --- |
@@ -160,7 +160,7 @@ import csv
 from collections import Counter
 from pathlib import Path
 
-path = Path("output/structure_output/structure_vina_score/"
+path = Path("structure_output/validation/"
             "structure_pepglad_validation.csv")
 with path.open(newline="") as handle:
     rows = list(csv.DictReader(handle))

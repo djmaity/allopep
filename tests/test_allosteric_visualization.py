@@ -18,9 +18,11 @@ class AllostericVisualizationTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.out = Path(self.temporary.name) / 'target output'
+        self.layout = OutputLayout.at(self.out, 'target')
         self.out.mkdir()
-        self.pdb = self.out / 'target.pdb'
-        self.scores = self.out / 'target_GAPS_scores.json'
+        self.layout.gaps_out_dir.mkdir(parents=True)
+        self.pdb = self.layout.input_pdb
+        self.scores = self.layout.gaps_scores
         identities = [('A', 10, ' '), ('A', 11, 'A'), ('B', 20, ' '),
                       ('B', 12, ' '), (' ', 30, ' ')]
         self.records = []
@@ -35,13 +37,12 @@ class AllostericVisualizationTests(unittest.TestCase):
                                  'resname': 'ALA', 'score': score, 'ca': [x, 0.0, 0.0]})
         self.pdb.write_text('\n'.join(lines) + '\nEND\n')
         self.scores.write_text(json.dumps({'schema_version': 1, 'residues': self.records}))
-        (self.out / 'target_GAPS_output.pdb').write_text('unused renumbered export\n')
-        self.sites = self.out / 'target_allosteric_sites'
-        self.sites.mkdir()
-        self.layout = OutputLayout.at(self.out, 'target')
+        self.layout.gaps_output_pdb.write_text('unused renumbered export\n')
+        self.sites = self.layout.sites_dir
+        self.sites.mkdir(parents=True)
 
     def pocket(self, site, residues):
-        (self.sites / f'target_allosteric_site_{site}.json').write_text(
+        self.layout.pocket_file(site).write_text(
             json.dumps(residues), encoding='utf-8')
 
     def test_script_and_session_include_all_sites_without_peptides(self):

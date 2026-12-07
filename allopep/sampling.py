@@ -15,6 +15,10 @@ from .layout import PACKAGE_DIR, REPO_ROOT
 from .outputs import is_relaxed, load_round_outputs, site_rounds
 from .validation_reports import read_rows
 
+# Bumped whenever the saved summary or the directory layout it indexes
+# changes, so an older run is refused instead of half-adopted.
+SUMMARY_VERSION = 3
+
 
 @contextmanager
 def sampling_lock(layout):
@@ -133,20 +137,25 @@ class SamplingController:
         self.validate_round = validate_round
         self.summary_path = self.layout.sampling_summary
         self.layout.sites_dir.mkdir(parents=True, exist_ok=True)
-        self.layout.score_dir.mkdir(parents=True, exist_ok=True)
+        self.layout.validation_dir.mkdir(parents=True, exist_ok=True)
         self.accepted = {}
         signature = sampling_signature(config, input_pdb)
         require_resume(self.layout, config.resume)
         if self.summary_path.exists():
             self.state = json.loads(self.summary_path.read_text())
-            if (self.state.get('version') != 2
-                    or self.state.get('signature') != signature):
+            if self.state.get('version') != SUMMARY_VERSION:
+                raise ValueError(
+                    f'{self.summary_path} was written by an older AlloPep '
+                    'output layout and cannot be resumed; run into a new '
+                    'output directory')
+            if self.state.get('signature') != signature:
                 raise ValueError('Saved sampling input, generation settings, or '
                                  'validation policy differs; use a fresh output prefix')
             if len(self.state['sites']) != len(contexts):
                 raise ValueError('Saved sampling site count differs from selected GAPS sites')
         else:
-            self.state = {'version': 2, 'signature': signature, 'sites': []}
+            self.state = {'version': SUMMARY_VERSION, 'signature': signature,
+                          'sites': []}
         if not contexts:
             raise ValueError('No GAPS sites selected for peptide generation')
         for rank, context in enumerate(contexts, 1):
@@ -302,7 +311,7 @@ class SamplingController:
         return fields, rows, details
 
     def _append_reports(self, reports, *, reset=False):
-        csv_path, jsonl_path, _ = self._report_paths(self.layout.score_dir)
+        csv_path, jsonl_path, _ = self._report_paths(self.layout.validation_dir)
         fields, rows, details = reports
         mode = 'w' if reset else 'a'
         with csv_path.open(mode, newline='', encoding='utf-8') as handle:
@@ -316,7 +325,7 @@ class SamplingController:
 
     def _write_manifest(self):
         # Reconstruct on resume/completion, avoiding a growing JSON rewrite each round.
-        _, _, destination = self._report_paths(self.layout.score_dir)
+        _, _, destination = self._report_paths(self.layout.validation_dir)
         with atomic_path(destination) as temporary:
             with temporary.open('w', encoding='utf-8') as handle:
                 handle.write('[\n')

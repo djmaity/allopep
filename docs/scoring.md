@@ -36,7 +36,7 @@ not an operating-system memory limit.
 
 ## Results and failures
 
-Reports are written under `output/structure_output/structure_vina_score/`:
+Reports are written under `structure_output/Vina/output/`:
 
 | File | Meaning |
 | --- | --- |
@@ -44,11 +44,22 @@ Reports are written under `output/structure_output/structure_vina_score/`:
 | `structure_vina_results.csv` | Every submitted design, including failures, all score components, normalized diagnostics, hashes, software versions, and errors. |
 | `structure_vina_ranked.csv` | Successful finite totals, ordered ascending, with rank starting at one. |
 
-Each scoring job runs in a disposable worker. Temporary prepared files are
-removed after scoring; diagnostics and provenance remain in the CSV reports.
-Failed jobs are excluded from ranking. All jobs failing causes an operational
-failure. Scoring errors do not trigger replacement generation. Reranking
-clears the previous Vina scoring reports before writing the current cohort.
+Each scoring job runs in a disposable worker, preparing its inputs in
+`structure_output/Vina/input/site_N_sample_M/` and leaving them there:
+
+| File | Contents |
+| --- | --- |
+| `complex.pdb` | The selected complex, copied from its sampling round. |
+| `receptor.pdb`, `peptide.pdb` | The two components after chain selection. |
+| `receptor.pdbqt`, `peptide.pdbqt` | The rigid PDBQT files Vina read. |
+| `box.json` | Affinity-map centre and size, grid spacing, the Meeko command line for each PDBQT, and the Vina and Meeko versions. |
+
+A job that fails partway keeps whatever it built, so the failure can be
+reproduced. Ranking clears this directory first, so it always describes the
+current selection rather than an earlier one. Failed jobs are excluded from
+ranking, and all jobs failing is an operational failure. Scoring errors do not
+trigger replacement generation. Reranking clears the previous Vina scoring
+reports before writing the current cohort.
 
 ## Rerank available complexes
 
@@ -92,12 +103,10 @@ fields as a `*_vina_results.csv` row, printed to standard output or written
 with `--output`. The affinity-map box always comes from the peptide's own
 bounds plus `--box-padding`.
 
-`-w`, `--workspace DIR` prepares the job in `DIR` and leaves it there: the
-selected `receptor.pdb` and `peptide.pdb`, the `receptor.pdbqt` and
-`peptide.pdbqt` Vina read, and a `box.json` recording the affinity-map centre
-and size, the grid spacing, the Meeko command line behind each PDBQT, and the
-Vina and Meeko versions. Without it the prepared files are discarded when the
-job ends.
+`-w`, `--workspace DIR` prepares the job in `DIR` and leaves it there, giving
+the same `receptor.pdb`, `receptor.pdbqt`, `peptide.pdb`, `peptide.pdbqt` and
+`box.json` that the pipeline keeps under `Vina/input/site_N_sample_M/` above.
+Without it the prepared files are discarded when the job ends.
 
 The scorer takes combined structures only. Scoring a receptor and a peptide
 supplied as two separate files, a CSV job manifest, an explicit box, and

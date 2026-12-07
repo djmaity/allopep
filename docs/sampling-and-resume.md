@@ -110,7 +110,7 @@ are in another directory, give the round's full path:
 ```bash
 conda run --no-capture-output -n PepGLAD \
   python -m allopep.recover_relaxation \
-  output/structure_output/structure_PepGLAD_outputs/structure_allosteric_site_1_codesign/round_000001
+  structure_output/PepGLAD/output/structure_allosteric_site_1_codesign/round_000001
 ```
 
 Inspection is read-only by default. To quarantine malformed generated PDBs and
@@ -119,7 +119,7 @@ relax pending usable designs, rerun with `--apply`:
 ```bash
 conda run --no-capture-output -n PepGLAD \
   python -m allopep.recover_relaxation \
-  output/structure_output/structure_PepGLAD_outputs/structure_allosteric_site_1_codesign/round_000001 \
+  structure_output/PepGLAD/output/structure_allosteric_site_1_codesign/round_000001 \
   --apply --timeout-seconds 180
 ```
 

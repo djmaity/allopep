@@ -38,18 +38,18 @@ class VinaRankingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'target output'
             root.mkdir()
-            input_pdb = root / 'target.pdb'
+            layout = _layout(root)
+            input_pdb = layout.input_pdb
             input_pdb.touch()
             generated = []
             for site in (1, 2, 3, 4):
-                site_dir = root / f'target_allosteric_site_{site}_codesign'
-                site_dir.mkdir()
-                pocket_dir = root / 'target_allosteric_sites'
-                pocket_dir.mkdir(exist_ok=True)
+                site_dir = layout.site_dir(site)
+                site_dir.mkdir(parents=True)
+                layout.sites_dir.mkdir(parents=True, exist_ok=True)
                 entries = [['A', [10, ' ']], ['A', [11, 'A']], ['B', [20, ' ']]]
                 if site == 4:  # Read-only viewing of an older scored pocket.
                     entries = [entry + [0.8] for entry in entries]
-                (pocket_dir / f'target_allosteric_site_{site}.json').write_text(
+                layout.pocket_file(site).write_text(
                     json.dumps(entries), encoding='utf-8')
                 model = site_dir / 'target_0.pdb'
                 model.touch()
@@ -59,7 +59,7 @@ class VinaRankingTests(unittest.TestCase):
                 }) + '\n', encoding='utf-8')
                 generated.append(design(model, site, peptide_chain='C',
                                         receptor_chains=('A', 'B')))
-            second_model = root / 'target_allosteric_site_1_codesign' / 'target_1.pdb'
+            second_model = layout.site_dir(1) / 'target_1.pdb'
             second_model.touch()
             generated.append(design(second_model, 1, sample=1,
                                     peptide_chain='C', receptor_chains=('A', 'B')))
@@ -258,6 +258,76 @@ class VinaRankingTests(unittest.TestCase):
             self.assertEqual([r['id'] for r in rows],
                              [r['id'] for r in ranked])
 
+    def test_scoring_keeps_its_inputs_and_drops_stale_ones(self):
+        """Each job's workspace is kept so a rank can be checked by hand."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            layout = _layout(root)
+            valid = [design(root / 'pose_0.pdb', 1, 0),
+                     design(root / 'pose_1.pdb', 1, 1)]
+            for output in valid:
+                output.path.write_text(''.join(
+                    f'ATOM      1  CA  ALA {chain}   1      0.000   0.000   0.000\n'
+                    for chain in (*output.receptor_chains,
+                                  output.peptide_chain)))
+            stale = layout.vina_job_dir('site_9_sample_9')
+            stale.mkdir(parents=True)
+            (stale / 'complex.pdb').write_text('from an earlier selection\n')
+
+            def score_jobs(jobs):
+                for job in jobs:
+                    self.assertEqual(job.workspace,
+                                     layout.vina_job_dir(job.job_id))
+                    self.assertEqual(
+                        (job.workspace / 'complex.pdb').read_text(),
+                        job.source.path.read_text())
+                return [self.score(job, -4.0) for job in jobs]
+
+            with patch('allopep.scoring.service.BatchRunner.run',
+                       side_effect=score_jobs):
+                rank_pepglad_outputs(valid, layout)
+            self.assertEqual(
+                sorted(path.name for path in layout.vina_inputs_dir.iterdir()),
+                ['site_1_sample_0', 'site_1_sample_1'])
+            self.assertFalse(stale.exists())
+
+    def test_a_run_with_nothing_valid_clears_the_whole_saved_cohort(self):
+        """Saved inputs must not outlive the results that explain them."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.addCleanup(os.chdir, os.getcwd())
+            os.chdir(root)
+            layout = OutputLayout.for_input('target.pdb')
+            layout.designs_dir.mkdir(parents=True)
+            layout.sampling_summary.touch()
+            stale = layout.vina_job_dir('site_9_sample_9')
+            stale.mkdir(parents=True)
+            (stale / 'complex.pdb').write_text('from an earlier selection\n')
+            for report in (layout.vina_manifest, layout.vina_results,
+                           layout.vina_ranked):
+                report.parent.mkdir(parents=True, exist_ok=True)
+                report.write_text('old report\n')
+
+            with patch('allopep.cli.check_vina_dependencies'), \
+                 patch('allopep.cli.prepare_input_pdb',
+                       return_value='target.pdb'), \
+                 patch('allopep.cli.find_existing_pepglad_outputs',
+                       return_value=[design(root / 'pose_0.pdb')]), \
+                 patch('allopep.cli.write_allosteric_site_visualization',
+                       return_value=Path('target_allosteric_site.pse')), \
+                 patch('allopep.cli.run_openstructure_validation',
+                       return_value=[]), \
+                 patch('allopep.cli.write_pymol_session',
+                       return_value='session'), \
+                 patch('allopep.cli.export_peptides', return_value='table'), \
+                 patch('allopep.cli.rank_pepglad_outputs') as rank:
+                self.assertEqual(main(['target.pdb', '--rank-existing']), 2)
+            rank.assert_not_called()
+            self.assertFalse(layout.vina_inputs_dir.exists())
+            self.assertFalse(layout.vina_ranked.exists())
+            self.assertFalse(layout.vina_results.exists())
+            self.assertFalse(layout.vina_manifest.exists())
+
     def test_all_failures_keep_diagnostics_and_clear_stale_reports(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -321,7 +391,7 @@ class VinaRankingTests(unittest.TestCase):
 
     def test_output_dir_sets_the_parent_of_the_output_folder(self):
         for options, expected in (
-            ([], Path('output/target_output')),
+            ([], Path('target_output')),
             (['-o', '/results'], Path('/results/target_output')),
         ):
             with self.subTest(options=options), \
@@ -434,8 +504,7 @@ class VinaRankingTests(unittest.TestCase):
 
     def test_existing_outputs_reject_missing_samples(self):
         with tempfile.TemporaryDirectory() as directory:
-            site = (Path(directory) / 'target_PepGLAD_outputs' /
-                    'target_allosteric_site_1_codesign' / 'round_000001')
+            site = _layout(Path(directory)).round_dir(1, 1)
             site.mkdir(parents=True)
             atomic_json(site / 'round.json',
                         {'site': 1, 'start': 0, 'count': 2})
@@ -458,8 +527,7 @@ class VinaRankingTests(unittest.TestCase):
 
     def test_existing_outputs_accept_reported_invalid_sample(self):
         with tempfile.TemporaryDirectory() as directory:
-            site = (Path(directory) / 'target_PepGLAD_outputs' /
-                    'target_allosteric_site_1_codesign' / 'round_000001')
+            site = _layout(Path(directory)).round_dir(1, 1)
             site.mkdir(parents=True)
             atomic_json(site / 'round.json',
                         {'site': 1, 'start': 0, 'count': 2})

@@ -21,9 +21,11 @@ allopep input/structure.pdb -n 10
 `--peptides-per-site` to request that many at each site.
 
 You can run `allopep` from any directory, with the input PDB at any path.
-Results are saved in `output/<input-stem>_output/` under the current directory,
-including the peptide CSV, selected valid complexes, validation reports, and
-PyMOL sessions. Use `-o DIR` to write to `DIR/<input-stem>_output/` instead.
+Results are saved in `<input-stem>_output/` under the current directory,
+including the peptide CSV, selected valid complexes, validation reports,
+PyMOL sessions, and a `GAPS/`, `PepGLAD/` and `Vina/` directory holding each
+tool's own inputs and outputs. Use `-o DIR` to write to
+`DIR/<input-stem>_output/` instead.
 
 ## Documentation
 

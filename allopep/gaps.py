@@ -10,6 +10,7 @@ import freesasa
 import numpy as np
 from Bio.PDB import PDBParser
 
+from .fileio import write_command
 from .layout import REPO_ROOT
 
 
@@ -208,16 +209,22 @@ def select_guidance_contexts(input_pdb, scores_json, max_rank='all'):
     return select_contexts(load_scored_residues(input_pdb, scores_json), max_rank)
 
 
-def run_gaps(pdb_filepath, out_dir='.', pytorch_device='cuda'):
+def run_gaps(pdb_filepath, out_dir='.', pytorch_device='cuda',
+             command_file=None):
     """Run GAPS prediction in its dedicated Conda environment.
 
     ``cwd`` is the repository root so that the child's ``sys.path`` can
     resolve both the vendored ``GAPS`` package and ``allopep`` itself.
+    ``command_file`` records the command line for anyone repeating the
+    prediction by hand.
     """
-    subprocess.run([
+    command = [
         'conda', 'run', '--no-capture-output', '-n', 'gaps', 'python',
         '-m', 'allopep.gaps_predict',
         '--pdb', str(Path(pdb_filepath).resolve()),
         '--out-dir', str(Path(out_dir).resolve()),
         '--device', pytorch_device,
-    ], check=True, cwd=REPO_ROOT)
+    ]
+    if command_file is not None:
+        write_command(command_file, command, cwd=REPO_ROOT)
+    subprocess.run(command, check=True, cwd=REPO_ROOT)

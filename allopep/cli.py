@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from . import gaps
+from .fileio import write_command
 from .layout import OUTPUT_BASE, REPO_ROOT, OutputLayout
 from .outputs import load_round_outputs, site_rounds
 from .peptide_exports import export_peptides
@@ -138,7 +139,7 @@ def run_pepglad_round(config, pdb_file, pocket_file, round_dir, count, *, deadli
     env['PYTHONWARNINGS'] = ','.join(filter(None, (
         env.get('PYTHONWARNINGS'), pdbfixer_warning,
     )))
-    run_logged([
+    command = [
         'conda', 'run', '--no-capture-output', '-n', 'PepGLAD',
         'python', '-m', 'api.run', '--mode', 'codesign',
         '--pdb', str(Path(pdb_file).resolve()),
@@ -147,8 +148,11 @@ def run_pepglad_round(config, pdb_file, pocket_file, round_dir, count, *, deadli
         '--length_min', str(config.length_min),
         '--length_max', str(config.length_max),
         '--n_samples', str(count),
-    ], cwd=REPO_ROOT / 'PepGLAD', env=env,
-        log_file=round_dir / 'pepglad.log', deadline=deadline)
+    ]
+    write_command(round_dir / 'command.txt', command,
+                  cwd=REPO_ROOT / 'PepGLAD')
+    run_logged(command, cwd=REPO_ROOT / 'PepGLAD', env=env,
+               log_file=round_dir / 'pepglad.log', deadline=deadline)
 
 
 def run_pepglad(config, pdb_file, layout, contexts):

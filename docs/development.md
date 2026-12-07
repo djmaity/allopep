@@ -18,7 +18,7 @@ The pipeline is the `allopep` package, run as `allopep` or `python -m allopep`.
 | `allopep/__main__.py` | Entry point for `allopep` and `python -m allopep`. |
 | `allopep/cli.py` | Command line, stage orchestration, and validation invocation. |
 | `allopep/layout.py` | Repository anchors and every output path, derived in one place. |
-| `allopep/fileio.py` | Atomic file replacement and content hashing. |
+| `allopep/fileio.py` | Atomic file replacement, content hashing, and recorded stage command lines. |
 | `allopep/gaps_predict.py` | GAPS inference and full-precision residue score export. |
 | `allopep/gaps.py` | Residue mapping, accessibility, connected pockets, and ranking. |
 | `allopep/sampling.py` | Shared or per-site budgets, adaptive rounds, selection, and integrity checks. |

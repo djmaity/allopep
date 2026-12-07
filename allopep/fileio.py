@@ -1,14 +1,18 @@
-"""Content hashing and atomic file replacement.
+"""Content hashing, recorded commands, and atomic file replacement.
 
 Every report and state file the pipeline writes is published by renaming a
 completed temporary file over the destination, so an interrupted write
 never leaves a partial artifact for a later resume to adopt.
+
+Keep this module free of third-party imports: the ``gaps`` and ``PepGLAD``
+environments reach it too.
 """
 
 import csv
 import hashlib
 import json
 import os
+import shlex
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -22,6 +26,22 @@ def sha256(path):
         for block in iter(lambda: handle.read(_BLOCK_SIZE), b''):
             digest.update(block)
     return digest.hexdigest()
+
+
+def write_command(path, command, *, cwd=None):
+    """Record a stage's exact command line beside that stage's output.
+
+    Nothing reads these files. They exist so the command that produced a
+    directory can be repeated by hand instead of being inferred.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = []
+    if cwd is not None:
+        lines.append(f'# run from: {cwd}')
+    lines.append(shlex.join(str(argument) for argument in command))
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    return path
 
 
 @contextmanager

@@ -44,7 +44,8 @@ allopep input/structure.pdb --max_rank 1 -n 1 --max_num_peptides 32
 
 This bounds the candidate count; it does not guarantee a passing structure.
 Results are written to `structure_output/` in the current directory, or to
-`DIR/structure_output/` with `-o DIR`.
+`DIR/structure_output/` with `-o DIR`. Every run directory carries a generated
+`README.md` describing its contents.
 
 ## Find the right guide
 

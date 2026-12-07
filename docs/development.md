@@ -23,6 +23,7 @@ The pipeline is the `allopep` package, run as `allopep` or `python -m allopep`.
 | `allopep/gaps.py` | Residue mapping, accessibility, connected pockets, and ranking. |
 | `allopep/sampling.py` | Shared or per-site budgets, adaptive rounds, selection, and integrity checks. |
 | `allopep/peptide_exports.py` | Selected-complex copies and the peptide/pocket/scoring CSV. |
+| `allopep/readme.py` | The README generated into every output directory, built from the layout. |
 | `allopep/process_control.py` | Logged subprocess execution and deadline/process-tree handling. |
 | `allopep/outputs.py` | Summary parsing, chain/sequence metadata, round IDs, and deletion journals. |
 | `allopep/validation.py` | OpenStructure/CCTBX measurements, policy, parallel workers, and reports. |

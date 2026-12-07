@@ -16,6 +16,7 @@ from .pymol_session import (write_allosteric_site_visualization,
                             write_pymol_session)
 from .ranking import (check_vina_dependencies, clear_vina_cohort,
                       rank_pepglad_outputs)
+from .readme import write_readme
 from .sampling import (SamplingConfig, SamplingController, require_resume,
                        sampling_lock, select_valid_designs)
 from .validation_reports import read_rows, run_ost, write_manifest
@@ -231,6 +232,7 @@ def main(argv=None):
     if not reuse_existing:
         require_resume(layout, config.resume)
     pdb_file = prepare_input_pdb(args.pdb_file, layout, reuse_existing)
+    write_readme(layout)
     layout.validation_dir.mkdir(parents=True, exist_ok=True)
     validation_csv = layout.validation_reports(layout.validation_dir)[0]
     shortfall = False

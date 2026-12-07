@@ -6,8 +6,10 @@ writes to `structure_output/` in the current directory; `-o DIR` writes to
 rather than the full input path. A different input with the same basename is
 rejected if it conflicts with the saved receptor.
 
-Below the top level, each external tool has a directory holding the inputs it
-was given as well as the outputs it produced.
+Each run directory carries a generated `README.md` describing its own contents,
+so results stay readable away from this documentation. Below the top level,
+each external tool has a directory holding the inputs it was given as well as
+the outputs it produced.
 
 ## Directory map
 
@@ -16,6 +18,7 @@ progressed:
 
 ```text
 structure_output/
+├── README.md
 ├── structure.pdb
 ├── structure_sampling_summary.json
 ├── structure_peptides.csv

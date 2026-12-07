@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import unittest
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -15,6 +16,7 @@ from allopep.cli import (find_existing_pepglad_outputs, parse_args, prepare_inpu
 from allopep.fileio import atomic_json
 from allopep.layout import OutputLayout
 from allopep.pymol_session import write_pymol_session
+from allopep.readme import write_readme
 from allopep.outputs import DesignOutput, load_design_outputs
 from allopep.ranking import check_vina_dependencies
 from allopep.scoring.models import WorkflowConfig
@@ -388,6 +390,33 @@ class VinaRankingTests(unittest.TestCase):
              self.assertRaises(FileNotFoundError):
             main(['target.pdb', '--validate-existing'])
         check.assert_not_called()
+
+    def test_readme_names_every_stage_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            layout = _layout(Path(directory) / 'target_output')
+            readme = write_readme(layout)
+            self.assertEqual(readme, layout.readme)
+            text = readme.read_text()
+        for expected in ('GAPS/output/target_GAPS_scores.json',
+                         'GAPS/command.txt',
+                         'PepGLAD/input/target_allosteric_site_N.json',
+                         'PepGLAD/output/',
+                         'Vina/input/site_N_sample_M/',
+                         'Vina/output/target_vina_ranked.csv',
+                         'validation/',
+                         'target_peptides.csv',
+                         'target_valid_complexes/site_N/'):
+            self.assertIn(expected, text)
+
+    def test_readme_claims_no_version_outside_an_installed_package(self):
+        """A source checkout has no metadata; 'unknown' is worse than none."""
+        with tempfile.TemporaryDirectory() as directory, \
+             patch('allopep.readme.importlib.metadata.version',
+                   side_effect=PackageNotFoundError('allopep')):
+            text = write_readme(
+                _layout(Path(directory) / 'target_output')).read_text()
+        self.assertIn('Written by AlloPep on', text)
+        self.assertNotIn('unknown', text)
 
     def test_output_dir_sets_the_parent_of_the_output_folder(self):
         for options, expected in (

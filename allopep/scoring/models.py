@@ -24,11 +24,17 @@ class CombinedStructure:
 
 @dataclass(frozen=True)
 class ScoreJob:
-    """One independent rigid pose to score."""
+    """One independent rigid pose to score.
+
+    ``workspace`` is a directory to prepare the job in and keep, so the
+    PDBQT files and box Vina actually read stay on disk. Left unset, the
+    preparation happens in a temporary directory and is discarded.
+    """
 
     index: int
     job_id: str
     source: CombinedStructure
+    workspace: Path | None = None
 
     def __post_init__(self) -> None:
         if self.index < 0:

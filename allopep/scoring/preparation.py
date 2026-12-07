@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import math
+import shlex
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from .selection import StructureSelector, _is_hydrogen
 
 @dataclass(frozen=True)
 class PreparedComponent:
-    """A temporary rigid PDBQT and the provenance used to create it."""
+    """A rigid PDBQT and the provenance used to create it."""
 
     pdbqt: Path
     metadata: dict[str, Any]
@@ -193,12 +194,15 @@ class MeekoPreparer:
             "\n".join(rigid_ligand) + "\n", encoding="utf-8")
 
     def _convert_to_rigid_pdbqt(
-        self, source: Path, destination: Path, *, as_ligand: bool) -> str:
+        self, source: Path, destination: Path, *, as_ligand: bool,
+        record: dict[str, Any] | None = None,) -> str:
         command = [
             str(find_meeko_receptor_preparer()),
             "--read_pdb", str(source), "--write_pdbqt", str(destination),]
         if self.meeko_templates is not None:
             command.extend(["--add_templates", str(self.meeko_templates)])
+        if record is not None:
+            record["preparation_command"] = shlex.join(command)
         try:
             result = subprocess.run(
                 command, check=True, capture_output=True, text=True,)
@@ -222,8 +226,12 @@ class MeekoPreparer:
     def prepare_component(self, source: Path,
         output_prefix: Path, chain_ids: Sequence[str] | None = None,
         *, as_ligand: bool = False,) -> PreparedComponent:
-        """Select one PDB/mmCIF component and create a temporary rigid
-        PDBQT."""
+        """Select one PDB/mmCIF component and write its rigid PDBQT.
+
+        The selected PDB and the PDBQT are written beside
+        ``output_prefix``, so whether they outlive the job is the
+        caller's choice of directory.
+        """
         # Meeko's native PDB reader is more reliable than its optional
         # ProDy mmCIF path. mmCIF remains the preferred input because
         # Gemmi converts its struct_conn records into LINK records in
@@ -236,8 +244,10 @@ class MeekoPreparer:
         (
             input_hydrogens, input_heavy_coordinates,
             input_residues,) = self._selected_atom_metrics(selected_structure)
+        preparation: dict[str, Any] = {}
         diagnostic = self._convert_to_rigid_pdbqt(
-            selected_structure, pdbqt, as_ligand=as_ligand)
+            selected_structure, pdbqt, as_ligand=as_ligand,
+            record=preparation)
         self._validate_heavy_atoms(
             input_heavy_coordinates, input_residues, pdbqt,)
         diagnostic = " ".join(
@@ -266,4 +276,5 @@ class MeekoPreparer:
                 if as_ligand else "rigid_receptor",
                 "preparation_tool": "meeko", "meeko_templates": (
                     str(self.meeko_templates) if self.meeko_templates
-                    else "built_in"), "warnings": warnings,},)
+                    else "built_in"), "warnings": warnings,
+                **preparation,},)

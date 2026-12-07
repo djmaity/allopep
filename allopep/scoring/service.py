@@ -7,10 +7,12 @@ job is what keeps a long batch's memory flat.
 
 from __future__ import annotations
 
+import json
 import multiprocessing
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import psutil
@@ -77,16 +79,58 @@ class ScoringService:
             job.source.path, directory, (job.source.peptide_chain,),
             as_ligand=True)
 
+    @contextmanager
+    def _preparation_directory(self, job: ScoreJob) -> Iterator[Path]:
+        """Keep a requested workspace; discard a temporary one."""
+        if job.workspace is None:
+            with tempfile.TemporaryDirectory(
+                    prefix="vina-rigid-score-") as temporary:
+                yield Path(temporary)
+            return
+        workspace = Path(job.workspace)
+        workspace.mkdir(parents=True, exist_ok=True)
+        # A job that fails partway keeps whatever it managed to build,
+        # which is what makes the failure diagnosable.
+        yield workspace
+
+    def _write_box(self, job: ScoreJob, directory: Path,
+                   receptor: PreparedComponent, peptide: PreparedComponent,
+                   center: Sequence[float], size: Sequence[float],
+                   box_source: str) -> None:
+        """Record the affinity-map box and how both PDBQT files were made."""
+        source = job.source
+        record = {
+            "job_id": job.job_id,
+            "complex_pdb": str(source.path),
+            "peptide_chain": source.peptide_chain,
+            "receptor_chains": list(receptor.metadata["chains"]),
+            "box_source": box_source,
+            "box_center": [float(value) for value in center],
+            "box_size": [float(value) for value in size],
+            "spacing": self.config.spacing,
+            "box_padding": self.config.box_padding,
+            "scoring": "rigid pose; no docking search",
+            "receptor": {"pdbqt": receptor.pdbqt.name, **receptor.metadata},
+            "peptide": {"pdbqt": peptide.pdbqt.name, **peptide.metadata},
+            "vina_version": installed_version("vina"),
+            "meeko_version": installed_version("meeko"),
+        }
+        (directory / "box.json").write_text(
+            json.dumps(record, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+
     def score_job(self, job: ScoreJob) -> ScoreSuccess:
         """Score a pose without docking or changing supplied coordinates."""
         job.validate_files()
-        with tempfile.TemporaryDirectory(prefix="vina-rigid-score-") as temporary:
-            directory = Path(temporary)
+        with self._preparation_directory(job) as directory:
             receptor = self._prepare_receptor(job, directory / "receptor")
             peptide = self._prepare_peptide(job, directory / "peptide")
             metrics = parse_pdbqt(peptide.pdbqt)
             center, size, box_source = resolve_box(
                 [metrics], self.config.box_padding)
+            if job.workspace is not None:
+                self._write_box(job, directory, receptor, peptide,
+                                center, size, box_source)
             scorer: VinaPoseScorer | None = None
             try:
                 scorer = VinaPoseScorer(receptor.pdbqt, center, size,

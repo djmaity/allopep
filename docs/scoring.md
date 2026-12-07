@@ -92,6 +92,13 @@ fields as a `*_vina_results.csv` row, printed to standard output or written
 with `--output`. The affinity-map box always comes from the peptide's own
 bounds plus `--box-padding`.
 
+`-w`, `--workspace DIR` prepares the job in `DIR` and leaves it there: the
+selected `receptor.pdb` and `peptide.pdb`, the `receptor.pdbqt` and
+`peptide.pdbqt` Vina read, and a `box.json` recording the affinity-map centre
+and size, the grid spacing, the Meeko command line behind each PDBQT, and the
+Vina and Meeko versions. Without it the prepared files are discarded when the
+job ends.
+
 The scorer takes combined structures only. Scoring a receptor and a peptide
 supplied as two separate files, a CSV job manifest, an explicit box, and
 multi-worker batches are no longer supported; earlier revisions had all four.

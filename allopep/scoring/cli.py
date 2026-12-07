@@ -55,6 +55,10 @@ def argument_parser(argv: Sequence[str] | None = None) -> argparse.Namespace:
     box.add_argument("--spacing",
         type=float, default=0.375, help="Vina map spacing (default: 0.375 A)",)
 
+    parser.add_argument("-w", "--workspace", type=Path, help=(
+            "Directory to prepare the job in and keep, holding the rigid "
+            "PDBQT files and the box JSON Vina was given; the default "
+            "discards them"),)
     parser.add_argument("-o", "--output", type=Path,
         help="JSON output path; the default is standard output",)
     parser.add_argument("--compact", action="store_true",
@@ -98,7 +102,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         job = ScoreJob(
             index=0, job_id=args.complex_pdb.stem,
             source=CombinedStructure(args.complex_pdb, args.peptide_chain,
-                                     tuple(args.receptor_chains or ())))
+                                     tuple(args.receptor_chains or ())),
+            workspace=args.workspace)
         outcome = score_job_safely(job, _config(args))
         _write_json(result_record(outcome), args.output, args.compact)
         if isinstance(outcome, ScoreFailure):

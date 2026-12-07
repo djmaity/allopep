@@ -314,6 +314,36 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(record["normalized_interaction_per_residue"],
                          -5.64 / 2)
 
+    def test_workspace_keeps_the_prepared_inputs_and_box(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "site_1_sample_0"
+            job = ScoreJob(0, "1a08", CombinedStructure(
+                FIXTURE_DIR / "1a08_complex.cif", "C"), workspace=workspace)
+            outcome = ScoringService(WorkflowConfig()).score_job(job)
+            self.assertEqual(
+                results.result_record(outcome)["status"], "ok")
+            self.assertEqual(
+                sorted(path.name for path in workspace.iterdir()),
+                ["box.json", "peptide.pdb", "peptide.pdbqt",
+                 "receptor.pdb", "receptor.pdbqt"])
+            box = json.loads((workspace / "box.json").read_text())
+            self.assertEqual(box["job_id"], "1a08")
+            self.assertEqual(box["peptide_chain"], "C")
+            self.assertEqual(box["box_center"], list(outcome.center))
+            self.assertEqual(box["box_size"], list(outcome.size))
+            self.assertEqual(box["spacing"], 0.375)
+            self.assertEqual(box["receptor"]["pdbqt"], "receptor.pdbqt")
+            self.assertIn("mk_prepare_receptor",
+                          box["peptide"]["preparation_command"])
+
+    def test_preparation_without_a_workspace_is_discarded(self):
+        job = ScoreJob(0, "1a08", CombinedStructure(
+            FIXTURE_DIR / "1a08_complex.cif", "C"))
+        service_ = ScoringService(WorkflowConfig())
+        with service_._preparation_directory(job) as directory:
+            self.assertTrue(directory.is_dir())
+        self.assertFalse(directory.exists())
+
     def test_failure_uses_same_result_fields(self):
         job = ScoreJob(0, "missing", CombinedStructure(
             FIXTURE_DIR / "absent.cif", "C"))
